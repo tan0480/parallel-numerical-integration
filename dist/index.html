@@ -3,119 +3,493 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Midpoint Integration Benchmark</title>
+<meta name="theme-color" content="#f5f2e9">
+<link rel="icon" href="data:,">
+<title>Numerical Integration Render Engine</title>
 <style>
-:root{color-scheme:dark;--ink:#edf5f3;--sub:#a9bfbc;--line:#344b4d;--teal:#81efd4;--base:#102022;--panel:#172b2d;font:16px/1.55 system-ui,sans-serif}
-*{box-sizing:border-box}body{margin:0;color:var(--ink);background:var(--base)}main{width:min(69rem,calc(100% - 2.5rem));margin:auto;padding:3rem 0 4rem}
-header{display:flex;justify-content:space-between;align-items:center;gap:1rem;border-bottom:1px solid var(--line);padding-bottom:1rem;color:var(--sub)}nav{display:flex;gap:1.25rem}a{color:var(--teal);text-underline-offset:.28em}a:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid var(--teal);outline-offset:4px}
-h1,h2,p{margin:0}h1{font-size:clamp(2.25rem,6vw,4.5rem);line-height:1.03;letter-spacing:-.055em;max-width:15ch;margin:2.7rem 0 1rem}h2{font-size:clamp(1.35rem,2.4vw,2rem);letter-spacing:-.025em}p{color:var(--sub)}.intro{max-width:57ch;font-size:1.1rem;margin-bottom:2.5rem}
-section{border:1px solid var(--line);background:var(--panel);border-radius:1rem;padding:clamp(1.1rem,3vw,2rem);margin-top:1.25rem}.section-top{display:flex;justify-content:space-between;align-items:start;gap:.75rem 2rem;flex-wrap:wrap;margin-bottom:1.25rem}.section-top p{margin-top:.2rem}.pick{display:flex;align-items:center;gap:.65rem}select{font:inherit;color:var(--ink);border:1px solid #587577;border-radius:.45rem;background:var(--base);padding:.45rem .7rem;min-width:5rem}
-.bars{display:grid;gap:.65rem}.bar-row{display:grid;grid-template-columns:6rem 1fr 6.2rem;gap:.85rem;align-items:center}.bar-bg{height:.65rem;border-radius:.4rem;background:#253f40}.bar{display:block;height:100%;border-radius:.4rem}.timing{text-align:right;font-variant-numeric:tabular-nums}.note{font-size:.9rem;margin-top:1.2rem}.table-scroll{overflow-x:auto;margin-top:1.3rem}table{border-collapse:collapse;width:100%;min-width:31rem;font-variant-numeric:tabular-nums}th,td{padding:.6rem .5rem;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}th:first-child,td:first-child{text-align:left}thead th{color:var(--sub);font-size:.86rem}tbody tr[aria-current=true]{background:#224043;color:var(--ink)}
-.controls{display:grid;grid-template-columns:1fr max-content;gap:.4rem 1.5rem;align-items:center;margin-bottom:1rem}input{width:100%;accent-color:var(--teal)}#rect-count{grid-column:1}.result{display:flex;gap:.9rem 1.5rem;flex-wrap:wrap;list-style:none;padding:0;margin:1rem 0 0;color:var(--sub)}.result strong{color:var(--ink);font-variant-numeric:tabular-nums}canvas{display:block;width:100%;height:clamp(14rem,34vw,20rem);background:#102022;border-radius:.65rem}.formula{color:var(--ink)}
-@media(max-width:37rem){main{width:calc(100% - 1.5rem);padding-top:1rem}header{font-size:.9rem}nav{gap:.65rem}.bar-row{grid-template-columns:4.8rem 1fr 5.25rem;gap:.45rem}.timing{font-size:.85rem}.controls{grid-template-columns:1fr max-content}}
+  :root {
+    color-scheme: light;
+    --paper: #f5f2e9;
+    --surface: #fffdf7;
+    --ink: #242723;
+    --muted: #585e55;
+    --line: #d3d3c6;
+    --green: #265b48;
+    --mint: #e5eee1;
+    --orange: #ac401d;
+    --mono: Consolas, "Courier New", monospace;
+    font: 16px/1.48 "Segoe UI", system-ui, sans-serif;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--paper); color: var(--ink); }
+  main { width: min(91rem, calc(100% - 4rem)); margin: auto; padding: 1.75rem 0 3.25rem; }
+  header, .heading, .workspace-head, .transport, .settings, .readouts, .scrub { display: flex; align-items: center; }
+  header { justify-content: space-between; gap: 1rem; padding-bottom: .75rem; border-bottom: 1px solid var(--line); }
+  header a { color: var(--green); font-size: .9rem; font-weight: 650; text-underline-offset: .2em; }
+  .course, .label, .plot-note, .table-note { color: var(--muted); }
+  .course { font-size: .9rem; }
+  .heading { justify-content: space-between; flex-wrap: wrap; gap: .65rem 2rem; margin: 1.5rem 0 1.35rem; }
+  h1, h2, p, figure { margin: 0; }
+  h1 { font-size: clamp(1.85rem, 3.9vw, 3.6rem); line-height: 1.03; letter-spacing: -.055em; font-weight: 730; }
+  h2 { font-size: 1.08rem; letter-spacing: -.015em; }
+  .heading p { margin-top: .5rem; color: var(--muted); }
+  .mode { display: flex; gap: .25rem; padding: .22rem; background: #eae9de; border: 1px solid var(--line); border-radius: .6rem; }
+  button, select { font: inherit; color: var(--ink); border: 1px solid var(--line); background: var(--surface); border-radius: .39rem; min-height: 2.35rem; }
+  button { cursor: pointer; padding: .3rem .8rem; font-weight: 630; }
+  select { padding: .3rem 1.4rem .3rem .55rem; }
+  :focus-visible { outline: 3px solid var(--orange); outline-offset: 3px; }
+  button:hover:not(:disabled) { border-color: var(--green); }
+  button:disabled { opacity: .48; cursor: default; }
+  .mode button { border-color: transparent; background: transparent; }
+  .mode button[aria-pressed="true"], #play { color: white; background: var(--green); }
+  #play { min-width: 5.4rem; border-color: var(--green); }
+  .machine { border: 1px solid var(--line); background: var(--surface); border-radius: .85rem; overflow: hidden; }
+  .transport { flex-wrap: wrap; gap: .55rem 1.25rem; padding: .85rem 1.15rem; border-bottom: 1px solid var(--line); }
+  .playback, .settings { display: flex; gap: .45rem; flex-wrap: wrap; }
+  .settings { gap: .65rem 1.1rem; }
+  .settings label { display: flex; gap: .45rem; align-items: center; font-size: .87rem; color: var(--muted); }
+  .scrub { gap: .7rem; flex: 1 1 14rem; }
+  input[type="range"] { accent-color: var(--green); margin: 0; min-width: 4rem; width: 100%; }
+  #step-count { flex: 0 0 auto; color: var(--muted); font: .84rem var(--mono); }
+  .readouts { display: grid; grid-template-columns: repeat(4, 1fr); border-bottom: 1px solid var(--line); }
+  .readouts > div { padding: .62rem 1.15rem; }
+  .readouts > div + div { border-left: 1px solid var(--line); }
+  .label { display: block; font-size: .75rem; }
+  .value { display: block; margin-top: .12rem; font: 650 clamp(.9rem, 1.48vw, 1.22rem)/1.3 var(--mono); }
+  .workspace { display: grid; grid-template-columns: minmax(0, 1.8fr) minmax(19rem, 1fr); }
+  figure { padding: 1.05rem 1.15rem .95rem; }
+  .workspace-head { justify-content: space-between; gap: .4rem .9rem; flex-wrap: wrap; margin-bottom: .55rem; }
+  .interval, .phase-count { color: var(--muted); font: .8rem var(--mono); }
+  canvas { display: block; width: 100%; height: clamp(15rem, 26vw, 24rem); border: 1px solid var(--line); border-radius: .42rem; background: #fcfbf3; }
+  figcaption { margin-top: .6rem; font-size: .82rem; }
+  .legend { display: flex; gap: .38rem 1rem; flex-wrap: wrap; margin-bottom: .17rem; }
+  .legend span { display: flex; align-items: center; gap: .36rem; }
+  .swatch { width: .78rem; height: .68rem; display: inline-block; border-radius: .12rem; border: 1px solid #879185; }
+  .swatch.curve { height: .18rem; border: 0; background: var(--ink); }
+  .swatch.evaluated { background: #80ad97; }
+  .swatch.current { background: #e88357; border-color: #ac401d; }
+  .inspector { min-width: 0; padding: 1.05rem 1.15rem; border-left: 1px solid var(--line); background: #faf8ef; }
+  .flow { display: flex; flex-wrap: wrap; gap: .25rem .35rem; padding: 0; margin: 0 0 .58rem; list-style: none; }
+  .flow li { padding: .15rem .35rem; font-size: .72rem; color: var(--muted); border: 1px solid var(--line); border-radius: .25rem; }
+  .flow li[aria-current="step"] { color: var(--green); font-weight: 700; background: var(--mint); border-color: #8ba89b; }
+  .trace { padding: .65rem .76rem; background: var(--mint); border-left: 3px solid var(--green); min-height: 6.05rem; }
+  .trace strong { display: block; margin-bottom: .2rem; font-size: .91rem; }
+  .trace p { font-size: .83rem; color: #3a4f43; }
+  .trace code { display: block; font: .78rem/1.45 var(--mono); margin-top: .3rem; overflow-wrap: anywhere; }
+  .lane-heading { margin: .7rem 0 .27rem; font-size: .78rem; color: var(--muted); }
+  .lanes { display: grid; gap: .27rem; }
+  .block { display: grid; grid-template-columns: 3.3rem repeat(4, minmax(0, 1fr)); align-items: center; gap: .23rem; }
+  .block-name { font: .73rem var(--mono); }
+  .cell { border: 1px solid var(--line); border-radius: .24rem; background: var(--surface); text-align: center; padding: .17rem .12rem; min-width: 0; }
+  .cell strong, .cell small { display: block; font: .67rem/1.24 var(--mono); overflow: hidden; text-overflow: ellipsis; }
+  .cell small { color: var(--muted); }
+  .cell[data-active="true"] { border-color: #c46139; background: #fbe3d5; }
+  .cell[data-retired="true"] { background: #eeeee4; color: var(--muted); }
+  .cpu-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .35rem; }
+  .cpu-fields .cell { padding: .38rem; text-align: left; }
+  .cpu-fields strong { font-size: .82rem; }
+  .cpu-fields small { margin-bottom: .16rem; }
+  .native { font-size: .77rem; color: var(--muted); margin-top: .65rem; }
+  .results { margin-top: 1.4rem; }
+  .results h2 { font-size: 1.25rem; }
+  .table-note { margin-top: .23rem; font-size: .87rem; }
+  .table-scroll { overflow-x: auto; margin-top: .6rem; border: 1px solid var(--line); border-radius: .55rem; background: var(--surface); }
+  table { border-collapse: collapse; width: 100%; min-width: 26rem; font-variant-numeric: tabular-nums; }
+  th, td { text-align: right; padding: .43rem .7rem; border-bottom: 1px solid var(--line); font-size: .85rem; white-space: nowrap; }
+  thead th { color: var(--muted); }
+  th:first-child { text-align: left; }
+  tr:last-child td, tbody tr:last-child th { border-bottom: 0; }
+  @media (max-width: 57rem) { main { width: calc(100% - 2rem); } .workspace { grid-template-columns: 1fr; } .inspector { border-top: 1px solid var(--line); border-left: 0; } }
+  @media (max-width: 34rem) { main { width: calc(100% - 1.15rem); padding-top: .65rem; } .heading { margin: 1rem 0; } .readouts { grid-template-columns: repeat(2, 1fr); } .readouts > div:nth-child(3) { border-left: 0; } .readouts > div:nth-child(n+3) { border-top: 1px solid var(--line); } .transport, figure, .inspector { padding: .65rem; } .readouts > div { padding-inline: .65rem; } }
 </style>
 </head>
 <body>
 <main>
-<header><span>AMCS2103 · Parallel Computing</span><nav aria-label="Page sections"><a href="#benchmark">Results</a><a href="#method">Method</a></nav></header>
-<h1>Midpoint integration</h1>
-<p class="intro">Compare recorded runtimes for one numerical integration problem, then explore how the midpoint rule estimates an area.</p>
-<section id="benchmark" aria-labelledby="bench-title">
- <div class="section-top"><div><h2 id="bench-title">Benchmark results</h2><p>Median execution time in milliseconds</p></div><label class="pick">Rectangles <select id="workload"><option value="0">100M</option><option value="1">200M</option><option value="2">300M</option><option value="3">400M</option><option value="4" selected>500M</option></select></label></div>
- <div id="bars" class="bars" aria-live="polite"></div>
- <p class="note">Recorded full-run results. OpenMP uses 12 threads and MPI uses 4 processes. The benchmarks used different test machines. Bar lengths use a linear scale.</p>
- <div class="table-scroll" role="region" aria-label="All recorded median timings" tabindex="0"><table aria-label="Median timings in milliseconds by workload"><thead><tr><th scope="col">Rectangles</th><th scope="col">Sequential</th><th scope="col">OpenMP</th><th scope="col">MPI</th><th scope="col">CUDA</th></tr></thead><tbody id="timing-table"></tbody></table></div>
-</section>
-<section id="method" aria-labelledby="method-title">
- <div class="section-top"><div><h2 id="method-title">Explore the midpoint rule</h2><p>Illustrative function <span class="formula">f(x) = x²</span> on <span class="formula">[0, 2]</span></p></div></div>
- <div class="controls"><label for="rect-count">Number of rectangles</label><output id="count-out" for="rect-count">4</output><input id="rect-count" type="range" min="2" max="32" value="4"></div>
- <canvas id="plot" role="img" aria-label="The curve x squared and midpoint rectangles on the interval from zero to two"></canvas>
- <ul class="result" aria-live="polite"><li>Midpoint estimate <strong id="estimate"></strong></li><li>Exact area <strong>8/3</strong></li><li>Absolute error <strong id="error"></strong></li></ul>
-</section>
+  <header><span class="course">AMCS2103 · Parallel Computing</span><a href="#benchmarks">Recorded results ↓</a></header>
+  <div class="heading">
+    <div><h1>Numerical Integration Render Engine</h1><p>Follow the midpoint rule through the sequential C++ loop or a scaled CUDA launch.</p></div>
+    <div class="mode" role="group" aria-label="Implementation">
+      <button type="button" id="sequential" aria-pressed="false">Sequential</button>
+      <button type="button" id="cuda" aria-pressed="true">CUDA</button>
+    </div>
+  </div>
+  <section class="machine" aria-label="Execution simulator">
+    <div class="transport">
+      <div class="playback">
+        <button type="button" id="play">▶ Play</button>
+        <button type="button" id="previous" aria-label="Previous step">−1 Step</button>
+        <button type="button" id="next" aria-label="Next step">+1 Step</button>
+        <button type="button" id="reset">Reset</button>
+      </div>
+      <div class="settings">
+        <label for="rectangles">Rectangles <select id="rectangles"><option>96</option><option>192</option><option>384</option></select></label>
+        <label for="speed">Speed <select id="speed"><option value="0.5">0.5×</option><option value="1" selected>1×</option><option value="2">2×</option><option value="5">5×</option></select></label>
+      </div>
+      <div class="scrub"><input id="scrubber" type="range" min="0" max="1" value="0" aria-label="Execution step"><output id="step-count" for="scrubber"></output></div>
+    </div>
+    <div class="readouts">
+      <div><span class="label">Rectangles evaluated</span><strong class="value" id="progress"></strong></div>
+      <div><span class="label">Current CPU estimate</span><strong class="value" id="estimate"></strong></div>
+      <div><span class="label">Analytical reference</span><strong class="value" id="reference"></strong></div>
+      <div><span class="label">Final absolute error</span><strong class="value" id="error"></strong></div>
+    </div>
+    <div class="workspace">
+      <figure>
+        <div class="workspace-head"><h2>Midpoint work map</h2><span class="interval" id="interval"></span></div>
+        <canvas id="plot" role="img" aria-label="The assignment integrand and its signed midpoint rectangles from x equals zero to two"></canvas>
+        <figcaption>
+          <div class="legend"><span><i class="swatch curve"></i> Integrand f(x)</span><span><i class="swatch evaluated"></i> Evaluated</span><span><i class="swatch current"></i> Current step</span></div>
+          <p class="plot-note">The graph uses the assignment’s oscillating integrand. Rectangles below zero subtract from the sum.</p>
+        </figcaption>
+      </figure>
+      <aside class="inspector" aria-labelledby="inspector-title">
+        <div class="workspace-head"><h2 id="inspector-title">Execution inspector</h2><span class="phase-count" id="launch"></span></div>
+        <ol class="flow" id="flow" aria-label="Execution phases"></ol>
+        <div class="trace"><strong id="phase"></strong><p id="explanation"></p><code id="operation"></code></div>
+        <p class="lane-heading" id="lane-heading"></p>
+        <div id="lanes" class="lanes" aria-label="Current partial sums"></div>
+        <p class="native" id="configuration"></p>
+      </aside>
+    </div>
+  </section>
+  <section class="results" id="benchmarks" aria-labelledby="benchmark-title">
+    <h2 id="benchmark-title">Recorded benchmark results</h2>
+    <p class="table-note">Median native execution time in milliseconds. Speedup is sequential time divided by CUDA time. The animation runs in JavaScript with small workloads.</p>
+    <div class="table-scroll" tabindex="0" role="region" aria-label="Recorded benchmark table">
+      <table>
+        <thead><tr><th scope="col">Rectangles</th><th scope="col">Sequential (ms)</th><th scope="col">CUDA end-to-end (ms)</th><th scope="col">Speedup</th></tr></thead>
+        <tbody id="results-table"></tbody>
+      </table>
+    </div>
+  </section>
 </main>
 <script>
 "use strict";
-const workloads = [100, 200, 300, 400, 500];
-const ms = [
- [8751.5762,1846.6057,1175.9208,243.5095],
- [17438.1013,3605.6181,2417.4732,499.7122],
- [25989.4243,5235.9617,3672.7316,767.2136],
- [34500.9504,7685.3504,4970.2023,1076.7635],
- [43708.7421,8211.1085,6263.6739,1278.6522]
+
+const $ = id => document.getElementById(id);
+const realTimings = [
+  [100, 8751.5762, 243.5095], [200, 17438.1013, 499.7122], [300, 25989.4243, 767.2136],
+  [400, 34500.9504, 1076.7635], [500, 43708.7421, 1278.6522]
 ];
-const methods = ['Sequential','OpenMP','MPI','CUDA'];
-const colors = ['#aabdc9','#7eaffd','#e9bc76','#81efd4'];
-const format = new Intl.NumberFormat('en-MY',{minimumFractionDigits:2,maximumFractionDigits:2});
-const choice = document.querySelector('#workload');
-const bars = document.querySelector('#bars');
-const table = document.querySelector('#timing-table');
-for (const [i, timings] of ms.entries()) {
- const row = table.insertRow();
- const label = document.createElement('th');
- label.scope = 'row';
- label.textContent = `${workloads[i]}M`;
- row.append(label);
- for (const time of timings) row.insertCell().textContent = format.format(time);
+const formatMs = new Intl.NumberFormat('en-MY', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+for (const [n, sequentialMs, cudaMs] of realTimings) {
+  const row = $('results-table').insertRow();
+  const name = document.createElement('th');
+  name.scope = 'row';
+  name.textContent = `${n}M`;
+  row.append(name);
+  for (const value of [formatMs.format(sequentialMs), formatMs.format(cudaMs), `${(sequentialMs / cudaMs).toFixed(2)}×`]) {
+    row.insertCell().textContent = value;
+  }
 }
-function showBenchmark() {
- const index = Number(choice.value);
- const timings = ms[index];
- const max = Math.max(...timings);
- bars.replaceChildren();
- for (const [i, method] of methods.entries()) {
-  const row = document.createElement('div');
-  row.className = 'bar-row';
-  row.innerHTML = `<span>${method}</span><span class="bar-bg" aria-hidden="true"><span class="bar"></span></span><span class="timing">${format.format(timings[i])}</span>`;
-  const bar = row.querySelector('.bar');
-  bar.style.width = `${timings[i] / max * 100}%`;
-  bar.style.background = colors[i];
-  bars.append(row);
- }
- for (const [i, row] of [...table.rows].entries()) row.setAttribute('aria-current', String(i === index));
+
+function integrand(x) {
+  const q = 1 + x;
+  const logTerm = Math.log1p(x * x);
+  const phase = 60 * x * x + 12 * Math.sin(5 * x);
+  const phaseDerivative = 120 * x + 60 * Math.cos(5 * x);
+  const amplitude = Math.exp(-x) * Math.sqrt(q);
+  const oscillating = amplitude * (
+    ((0.5 / q - 1) * logTerm + 2 * x / (1 + x * x)) * Math.sin(phase)
+    + logTerm * phaseDerivative * Math.cos(phase)
+  );
+  const d = x - 1.25;
+  const gaussian = Math.exp(-250 * d * d);
+  const a = Math.atan(5 * x);
+  const narrowPeak = gaussian * (
+    (5 / (1 + 25 * x * x) - 500 * d * a) * Math.cos(30 * x) - 30 * a * Math.sin(30 * x)
+  );
+  const smooth = 0.4 * Math.sqrt(q) * (1 + 1.5 * Math.log1p(x));
+  return oscillating + narrowPeak + smooth;
 }
-const slider = document.querySelector('#rect-count');
-const canvas = document.querySelector('#plot');
-const ctx = canvas.getContext('2d');
-function showMethod() {
- const n = Number(slider.value);
- const dx = 2 / n;
- let area = 0;
- for (let i = 0; i < n; i++) area += ((i + 0.5) * dx) ** 2 * dx;
- document.querySelector('#count-out').value = n;
- document.querySelector('#estimate').textContent = area.toFixed(6);
- document.querySelector('#error').textContent = Math.abs(area - 8/3).toFixed(6);
- if (!ctx) return;
- const w = canvas.clientWidth, h = canvas.clientHeight;
- const dpr = window.devicePixelRatio || 1;
- canvas.width = Math.round(w * dpr);
- canvas.height = Math.round(h * dpr);
- ctx.setTransform(dpr,0,0,dpr,0,0);
- const x = value => 45 + value * (w-65)/2;
- const y = value => h-36 - value * (h-62)/4;
- ctx.font = '13px system-ui';
- ctx.fillStyle = '#a9bfbc';
- ctx.strokeStyle = '#344b4d';
- for (let tick = 0; tick <= 4; tick++) {
-  ctx.beginPath(); ctx.moveTo(x(0),y(tick)); ctx.lineTo(x(2),y(tick)); ctx.stroke();
-  ctx.fillText(String(tick),23,y(tick)+4);
- }
- for (const tick of [0,0.5,1,1.5,2]) ctx.fillText(String(tick),x(tick)-5,h-14);
- ctx.fillStyle = '#236858'; ctx.strokeStyle = '#4b9f8b';
- for (let i = 0; i < n; i++) {
-  const height = ((i + 0.5) * dx) ** 2;
-  const left = x(i * dx), top = y(height), rw = x(dx)-x(0), rh = y(0)-top;
-  ctx.fillRect(left,top,rw,rh); ctx.strokeRect(left,top,rw,rh);
- }
- ctx.strokeStyle = '#b5ffe9'; ctx.lineWidth = 2.5;
- ctx.beginPath(); ctx.moveTo(x(0),y(0));
- for (let i = 1; i <= 100; i++) ctx.lineTo(x(i/50),y((i/50)**2));
- ctx.stroke();
+
+function antiderivative(x) {
+  const q = 1 + x;
+  const d = x - 1.25;
+  return Math.exp(-x) * Math.sqrt(q) * Math.log1p(x * x) * Math.sin(60 * x * x + 12 * Math.sin(5 * x))
+    + Math.exp(-250 * d * d) * Math.atan(5 * x) * Math.cos(30 * x)
+    + 0.4 * q * Math.sqrt(q) * Math.log1p(x);
 }
-choice.addEventListener('change',showBenchmark);
-slider.addEventListener('input',showMethod);
-window.addEventListener('resize',showMethod);
-showBenchmark();
-showMethod();
+
+const exact = antiderivative(2) - antiderivative(0);
+const displayBlocks = 3;
+const displayThreads = 4;
+const chunkSize = 48;
+const stride = displayBlocks * displayThreads;
+const newSum = () => ({ sum: 0, correction: 0 });
+
+function kahanAdd(total, value) {
+  const adjusted = value - total.correction;
+  const next = total.sum + adjusted;
+  total.correction = (next - total.sum) - adjusted;
+  total.sum = next;
+}
+
+function sequentialFrames(points) {
+  const frames = [{ phase: 'ready', completed: 0, sum: 0, correction: 0 }];
+  const total = newSum();
+  for (const [i, point] of points.entries()) {
+    kahanAdd(total, point.value);
+    frames.push({ phase: 'evaluate', completed: i + 1, activeStart: i, ...total });
+  }
+  frames.push({ phase: 'finish', completed: points.length, ...total });
+  return frames;
+}
+
+function cudaFrames(points) {
+  const frames = [{ phase: 'ready', completed: 0, sum: 0, correction: 0 }];
+  const total = newSum();
+  for (let first = 0; first < points.length; first += chunkSize) {
+    const count = Math.min(chunkSize, points.length - first);
+    const threadSums = Array.from({ length: stride }, newSum);
+    const chunk = { first, count };
+    for (let local = 0; local < count; local += stride) {
+      const indices = threadSums.map((_, tid) => first + local + tid < first + count ? first + local + tid : null);
+      for (const [tid, index] of indices.entries()) {
+        if (index !== null) kahanAdd(threadSums[tid], points[index].value);
+      }
+      frames.push({ phase: 'evaluate', ...chunk, ...total, completed: first + Math.min(local + stride, count),
+        activeStart: first + local, indices, lanes: threadSums.map(thread => thread.sum) });
+    }
+    const shared = threadSums.map(thread => thread.sum);
+    frames.push({ phase: 'shared', ...chunk, ...total, completed: first + count, lanes: [...shared] });
+    for (let offset = displayThreads >> 1; offset > 0; offset >>= 1) {
+      for (let block = 0; block < displayBlocks; block++) {
+        const base = block * displayThreads;
+        for (let tid = 0; tid < offset; tid++) shared[base + tid] += shared[base + tid + offset];
+      }
+      frames.push({ phase: 'reduce', ...chunk, ...total, completed: first + count, offset, lanes: [...shared] });
+    }
+    const blockSums = Array.from({ length: displayBlocks }, (_, block) => shared[block * displayThreads]);
+    const completed = first + count;
+    frames.push({ phase: 'copy', ...chunk, ...total, completed, blockSums });
+    for (const value of blockSums) kahanAdd(total, value);
+    frames.push({ phase: 'host', ...chunk, ...total, completed, blockSums });
+  }
+  frames.push({ phase: 'finish', completed: points.length, ...total });
+  return frames;
+}
+
+const phases = {
+  ready: 'Setup', evaluate: 'Evaluate', shared: 'Shared memory', reduce: 'Reduce',
+  copy: 'Copy back', host: 'CPU sum', finish: 'Finish'
+};
+let mode = 'cuda';
+let index = 0;
+let points, frames, dx, timer;
+const plot = $('plot');
+const ctx = plot.getContext('2d');
+const curve = Array.from({ length: 1401 }, (_, i) => integrand(2 * i / 1400));
+const yLimit = Math.ceil(Math.max(...curve.map(Math.abs)) / 20) * 20;
+const decimal = value => value.toFixed(6);
+
+function restart() {
+  pause();
+  const count = Number($('rectangles').value);
+  dx = 2 / count;
+  points = Array.from({ length: count }, (_, i) => {
+    const x = (i + 0.5) * dx;
+    return { x, value: integrand(x) };
+  });
+  frames = mode === 'cuda' ? cudaFrames(points) : sequentialFrames(points);
+  index = 0;
+  const journey = mode === 'cuda' ? Object.keys(phases) : ['ready', 'evaluate', 'finish'];
+  $('flow').replaceChildren(...journey.map(phase => {
+    const item = document.createElement('li');
+    item.dataset.phase = phase;
+    item.textContent = phases[phase];
+    return item;
+  }));
+  $('configuration').textContent = mode === 'cuda'
+    ? 'Visual scale: 3 blocks × 4 threads, 48 rectangles/launch. Recorded CUDA run: 416 blocks × 256 threads, up to 2 million rectangles/launch.'
+    : 'One CPU loop with Kahan summation. Each step processes one midpoint. The displayed area multiplies the running sum by Δx.';
+  $('interval').textContent = `[0, 2]  ·  Δx ${dx.toFixed(6)}`;
+  $('scrubber').max = frames.length - 1;
+  draw();
+}
+
+function drawPlot() {
+  if (!ctx || !frames) return;
+  const frame = frames[index];
+  const w = plot.clientWidth, h = plot.clientHeight;
+  const dpr = window.devicePixelRatio || 1;
+  const pixelWidth = Math.round(w * dpr), pixelHeight = Math.round(h * dpr);
+  if (plot.width !== pixelWidth || plot.height !== pixelHeight) {
+    plot.width = pixelWidth;
+    plot.height = pixelHeight;
+  }
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.clearRect(0, 0, w, h);
+  const x = fraction => 42 + fraction * (w - 58);
+  const y = value => 14 + (yLimit - value) * (h - 42) / (2 * yLimit);
+  ctx.font = '11px Consolas, monospace';
+  ctx.textAlign = 'right';
+  for (const value of [-yLimit, -yLimit / 2, 0, yLimit / 2, yLimit]) {
+    ctx.strokeStyle = value === 0 ? '#7b8176' : '#dcdcd0';
+    ctx.beginPath(); ctx.moveTo(x(0), y(value)); ctx.lineTo(x(1), y(value)); ctx.stroke();
+    ctx.fillStyle = '#585e55';
+    ctx.fillText(value, x(0) - 7, y(value) + 3);
+  }
+  ctx.textAlign = 'center';
+  for (const fraction of [0, .25, .5, .75, 1]) ctx.fillText(2 * fraction, x(fraction), h - 9);
+  const width = (x(1) - x(0)) / points.length;
+  for (const [i, { value }] of points.entries()) {
+    const active = i >= frame.activeStart && i < frame.completed;
+    const middle = x((i + .5) / points.length);
+    ctx.fillStyle = active ? '#e88357' : i < frame.completed ? '#80ad97' : '#b7bfaf66';
+    ctx.fillRect(x(i / points.length), Math.min(y(0), y(value)), Math.max(.58, width - .4), Math.abs(y(value) - y(0)));
+    if (active) {
+      ctx.beginPath(); ctx.arc(middle, y(value), 2.2, 0, 2 * Math.PI); ctx.fill();
+    }
+  }
+  ctx.strokeStyle = '#293a31';
+  ctx.lineWidth = 1.3;
+  ctx.beginPath();
+  ctx.moveTo(x(0), y(curve[0]));
+  for (let i = 1; i < curve.length; i++) ctx.lineTo(x(i / (curve.length - 1)), y(curve[i]));
+  ctx.stroke();
+}
+
+function traceText(frame) {
+  const { phase, first, count, completed, activeStart, offset } = frame;
+  switch (phase) {
+    case 'ready':
+      return mode === 'cuda'
+        ? ['Ready to launch', 'Each CUDA thread starts at its global thread index and advances by the number of threads in the grid.', 'local = blockIdx × blockDim + threadIdx; local += gridDim × blockDim']
+        : ['Ready to integrate', 'The CPU visits one rectangle at a time, from left to right.', 'xᵢ = (i + 0.5) × Δx'];
+    case 'evaluate':
+      if (mode === 'cuda') return ['Evaluate a grid-stride wave', 'Each participating thread adds its midpoint value to a compensated local sum.', `i = ${activeStart}…${completed - 1}; stride = ${stride}`];
+      return ['Evaluate one midpoint', 'The sequential loop adds this signed value using Kahan summation.', `i = ${activeStart}  ·  x = ${decimal(points[activeStart].x)}  ·  f(x) = ${decimal(points[activeStart].value)}`];
+    case 'shared':
+      return ['Write to shared memory', 'Each thread stores its local sum in its block’s shared memory. The block synchronizes before reducing.', 'shared[tid] = sum'];
+    case 'reduce':
+      return [`Reduce each block · offset ${offset}`, 'The highlighted lanes add the matching partner values. The block synchronizes before the next offset.', `shared[tid] += shared[tid + ${offset}] for tid < ${offset}`];
+    case 'copy':
+      return ['Copy block sums to the CPU', 'Lane 0 writes one sum per block. After kernel synchronization, the host copies those sums from the GPU.', `cudaMemcpyDeviceToHost  ·  ${displayBlocks} block sums  ·  i = ${first}…${first + count - 1}`];
+    case 'host':
+      return ['Accumulate block sums on the CPU', 'The CPU uses Kahan summation to add this launch’s block results to the running total.', `host sum = ${decimal(frame.sum)}`];
+    case 'finish':
+      return ['Integration complete', 'Multiply the accumulated sum by Δx and compare it with the analytical value F(2) − F(0).', `area = ${decimal(frame.sum)} × ${decimal(dx)}`];
+  }
+}
+
+function cell(label, value, active = false, retired = false) {
+  const item = document.createElement('div');
+  item.className = 'cell';
+  item.dataset.active = active;
+  item.dataset.retired = retired;
+  const name = document.createElement('small');
+  const number = document.createElement('strong');
+  name.textContent = label;
+  number.textContent = value;
+  item.append(name, number);
+  return item;
+}
+
+function drawInspector(frame) {
+  const [title, explanation, operation] = traceText(frame);
+  $('phase').textContent = title;
+  $('explanation').textContent = explanation;
+  $('operation').textContent = operation;
+  $('launch').textContent = frame.first === undefined ? '' : `Launch ${Math.floor(frame.first / chunkSize) + 1} / ${Math.ceil(points.length / chunkSize)}`;
+  for (const item of $('flow').children) {
+    if (item.dataset.phase === frame.phase) item.setAttribute('aria-current', 'step');
+    else item.removeAttribute('aria-current');
+  }
+  const lanes = $('lanes');
+  lanes.replaceChildren();
+  if (mode === 'sequential' || frame.phase === 'finish') {
+    $('lane-heading').textContent = 'CPU accumulator';
+    const fields = document.createElement('div');
+    fields.className = 'cpu-fields';
+    fields.append(cell('Raw sum', decimal(frame.sum)), cell('Kahan correction', frame.correction.toExponential(3)));
+    lanes.append(fields);
+    return;
+  }
+  if (frame.blockSums) {
+    $('lane-heading').textContent = 'Host buffer · copied block sums';
+    const fields = document.createElement('div');
+    fields.className = 'cpu-fields';
+    for (const [block, sum] of frame.blockSums.entries()) fields.append(cell(`Block ${block}`, decimal(sum)));
+    lanes.append(fields);
+    return;
+  }
+  $('lane-heading').textContent = frame.indices ? 'Thread-local sums · current rectangle index' : 'Block lanes · partial sums';
+  for (let block = 0; block < displayBlocks; block++) {
+    const row = document.createElement('div');
+    row.className = 'block';
+    const name = document.createElement('span');
+    name.className = 'block-name';
+    name.textContent = `Block ${block}`;
+    row.append(name);
+    for (let tid = 0; tid < displayThreads; tid++) {
+      const global = block * displayThreads + tid;
+      const activeIndex = frame.indices?.[global];
+      const label = activeIndex == null ? `t${tid}` : `t${tid} · i${activeIndex}`;
+      const active = activeIndex != null || tid < frame.offset;
+      row.append(cell(label, frame.lanes ? frame.lanes[global].toFixed(2) : '—', active, tid >= frame.offset));
+    }
+    lanes.append(row);
+  }
+}
+
+function draw() {
+  const frame = frames[index];
+  const maximum = frames.length - 1;
+  const final = index === maximum;
+  const area = frame.sum * dx;
+  $('progress').textContent = `${frame.completed} / ${points.length}`;
+  $('estimate').textContent = decimal(area);
+  $('reference').textContent = decimal(exact);
+  $('error').textContent = final ? Math.abs(area - exact).toExponential(4) : '—';
+  $('scrubber').value = index;
+  $('scrubber').setAttribute('aria-valuetext', `Step ${index} of ${maximum}, ${phases[frame.phase]}`);
+  $('step-count').textContent = `${index} / ${maximum}`;
+  $('previous').disabled = index === 0;
+  $('next').disabled = final;
+  drawInspector(frame);
+  drawPlot();
+}
+
+function pause() {
+  window.clearInterval(timer);
+  timer = null;
+  $('play').textContent = '▶ Play';
+}
+
+function go(step) {
+  const last = frames.length - 1;
+  index = Math.max(0, Math.min(step, last));
+  if (index === last) pause();
+  draw();
+}
+
+function play() {
+  if (timer !== null) { pause(); return; }
+  if (index === frames.length - 1) go(0);
+  $('play').textContent = 'Ⅱ Pause';
+  const delay = (mode === 'cuda' ? 650 : 110) / Number($('speed').value);
+  timer = window.setInterval(() => go(index + 1), delay);
+}
+
+for (const implementation of ['sequential', 'cuda']) {
+  $(implementation).addEventListener('click', () => {
+    if (mode === implementation) return;
+    $(mode).setAttribute('aria-pressed', 'false');
+    mode = implementation;
+    $(mode).setAttribute('aria-pressed', 'true');
+    restart();
+  });
+}
+$('play').addEventListener('click', play);
+$('reset').addEventListener('click', () => { pause(); go(0); });
+$('previous').addEventListener('click', () => { pause(); go(index - 1); });
+$('next').addEventListener('click', () => { pause(); go(index + 1); });
+$('rectangles').addEventListener('change', restart);
+$('speed').addEventListener('change', () => { if (timer !== null) { pause(); play(); } });
+$('scrubber').addEventListener('input', event => { pause(); go(Number(event.target.value)); });
+new ResizeObserver(drawPlot).observe(plot);
+restart();
 </script>
 </body>
 </html>

@@ -2,11 +2,13 @@
 
 AMCS2103 Parallel Computing group project. The four implementations approximate the same integral on `[0, 2]` with the midpoint rule. The sequential program supplies the baseline for the recorded OpenMP, MPI and CUDA comparisons.
 
-## Browser demo
+## Numerical Integration Render Engine
 
-Open [`dist/index.html`](dist/index.html) in a browser. The benchmark panel shows the group's recorded median execution times for 100–500 million rectangles, including the 12-thread OpenMP and 4-process MPI configurations. The implementations ran on different benchmark machines. The interactive panel uses `f(x) = x²` to show how changing the rectangle count changes the estimate and absolute error.
+Open [`dist/index.html`](dist/index.html) in Chrome or another modern browser. Select **Sequential** or **CUDA**, then use **Play**, **+1 Step**, or the timeline to inspect the assignment's signed midpoint rectangles, running estimates, and final error against `F(2) - F(0)`.
 
-The demo works offline and uses JavaScript for the illustration. The recorded timings come from the native programs.
+CUDA mode models grid-stride evaluation, thread-local Kahan sums, shared-memory reduction, the device-to-host copy, and CPU accumulation. The visual grid uses 3 blocks, 4 threads per block, and 48 rectangles per launch. The recorded CUDA run used 416 blocks, 256 threads per block, and up to 2 million rectangles per launch.
+
+The render engine runs offline in JavaScript. The benchmark table contains the recorded Sequential and CUDA medians for 100–500 million rectangles.
 
 ## Source and quick runs
 
