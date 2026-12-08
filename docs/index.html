@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" class="dark">
+<html lang="en" class="dark scroll-smooth">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
@@ -68,11 +68,9 @@
 </head>
 <body class="studio-grid text-slate-900 dark:text-slate-100 min-h-screen antialiased selection:bg-emerald-500/30">
 
-  <!-- TOP STUDIO HEADER & TRANSPORT BAR -->
+  <!-- TOP STUDIO HEADER -->
   <header class="sticky top-0 z-40 border-b border-slate-200/90 dark:border-labBorder bg-white/92 dark:bg-labBg/92 backdrop-blur-md">
-    <div class="max-w-[1440px] mx-auto px-4 sm:px-6 py-3 space-y-3">
-      
-      <!-- Row 1: Title, Executable Pills, Theme & Log Importer -->
+    <div class="max-w-[1440px] mx-auto px-4 sm:px-6 py-3">
       <div class="flex flex-wrap items-center justify-between gap-3">
         <div class="flex items-center gap-3">
           <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-emerald-400 via-emerald-500 to-teal-600 flex items-center justify-center text-slate-950 font-bold shadow-md shadow-emerald-500/20 shrink-0">
@@ -102,7 +100,6 @@
             </div>
           </div>
         </div>
-
         <!-- Right Actions: Paste Logs & Theme Toggle -->
         <div class="flex items-center gap-2">
           <button id="openLogModalBtn" class="px-3.5 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-semibold text-xs flex items-center gap-1.5 shadow-sm shadow-emerald-500/25 transition cursor-pointer">
@@ -122,7 +119,6 @@
           </button>
         </div>
       </div>
-
     </div>
   </header>
 
@@ -134,64 +130,107 @@
     </div>
   </div>
 
-  <!-- MAIN WORKSPACE -->
-  <main class="max-w-[1440px] mx-auto px-4 sm:px-6 py-6 lg:grid lg:grid-cols-[288px_minmax(0,1fr)] lg:gap-6 lg:items-start">
-    <aside class="mb-6 lg:mb-0 lg:sticky lg:top-24 lg:max-h-[calc(100vh-7rem)] lg:overflow-y-auto space-y-4 text-xs font-mono" aria-label="Simulator controls">
+  <div class="max-w-[1440px] mx-auto px-4 sm:px-6 py-6 lg:grid lg:grid-cols-[288px_minmax(0,1fr)] lg:gap-6 lg:items-start">
+
+    <!-- ======================================================================= -->
+    <!-- CONTROL SIDEBAR: PLAYBACK, RUN CONFIGURATION, LIVE READOUTS, NAVIGATION  -->
+    <!-- ======================================================================= -->
+    <aside aria-label="Simulator controls" class="mb-6 lg:mb-0 lg:sticky lg:top-[84px] lg:max-h-[calc(100vh-100px)] lg:overflow-y-auto space-y-4 text-xs font-mono">
+
+      <!-- Playback -->
       <div class="studio-card rounded-2xl bg-white dark:bg-labCard border border-slate-200/90 dark:border-labBorder p-4 space-y-3">
-        <h2 class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Playback</h2>
-        <button id="playPauseBtn" class="w-full justify-center px-3.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-semibold flex items-center gap-1.5 shadow-sm transition cursor-pointer">
-            <svg id="playIcon" class="w-3.5 h-3.5" fill="currentColor" viewBox="0 0 20 20"><path d="M6.3 2.841A1.5 1.5 0 004 4.11V15.89a1.5 1.5 0 002.3 1.269l9.344-5.89a1.5 1.5 0 000-2.538L6.3 2.84z"/></svg>
-            <span id="playPauseLabel">Run Simulation</span>
-          </button>
-        <div class="grid grid-cols-2 gap-2"><button id="stepBtn" class="px-3 py-1.5 rounded-lg bg-slate-100 dark:bg-labSub hover:bg-slate-200 dark:hover:bg-slate-800 border border-slate-200 dark:border-labBorder text-slate-700 dark:text-slate-200 font-medium flex items-center gap-1 transition cursor-pointer">
+        <div class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Playback</div>
+        <button id="playPauseBtn" class="w-full px-3.5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-semibold flex items-center justify-center gap-1.5 shadow-sm transition cursor-pointer">
+          <svg id="playIcon" class="w-3.5 h-3.5" fill="currentColor" viewBox="0 0 20 20"><path d="M6.3 2.841A1.5 1.5 0 004 4.11V15.89a1.5 1.5 0 002.3 1.269l9.344-5.89a1.5 1.5 0 000-2.538L6.3 2.84z"/></svg>
+          <span id="playPauseLabel">Run Simulation</span>
+        </button>
+        <div class="grid grid-cols-2 gap-2">
+          <button id="stepBtn" class="px-3 py-1.5 rounded-lg bg-slate-100 dark:bg-labSub hover:bg-slate-200 dark:hover:bg-slate-800 border border-slate-200 dark:border-labBorder text-slate-700 dark:text-slate-200 font-medium flex items-center justify-center gap-1 transition cursor-pointer">
             <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7"/></svg>
             <span>Step</span>
           </button>
-            <button id="resetBtn" class="px-3 py-1.5 rounded-lg bg-slate-100 dark:bg-labSub hover:bg-slate-200 dark:hover:bg-slate-800 border border-slate-200 dark:border-labBorder text-slate-700 dark:text-slate-200 font-medium flex items-center gap-1 transition cursor-pointer">
+          <button id="resetBtn" class="px-3 py-1.5 rounded-lg bg-slate-100 dark:bg-labSub hover:bg-slate-200 dark:hover:bg-slate-800 border border-slate-200 dark:border-labBorder text-slate-700 dark:text-slate-200 font-medium flex items-center justify-center gap-1 transition cursor-pointer">
             <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/></svg>
             <span>Reset</span>
-          </button></div>
-        <div class="text-[10px] text-slate-400">Speed</div>
-        <div class="grid grid-cols-3 rounded-lg p-1 bg-slate-100 dark:bg-labSub border border-slate-200 dark:border-labBorder"><button onclick="setPlaybackRate(0.5)" id="rate-0.5" class="rate-btn px-2 py-1 rounded-md text-[10px] text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white cursor-pointer">0.5×</button>
+          </button>
+        </div>
+        <div class="space-y-1.5">
+          <div class="text-[10px] text-slate-400">Speed</div>
+          <div class="grid grid-cols-3 rounded-lg p-0.5 bg-slate-100 dark:bg-labSub border border-slate-200 dark:border-labBorder">
+            <button onclick="setPlaybackRate(0.5)" id="rate-0.5" class="rate-btn px-2 py-1 rounded-md text-[10px] text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white cursor-pointer">0.5×</button>
             <button onclick="setPlaybackRate(1)" id="rate-1" class="rate-btn px-2 py-1 rounded-md text-[10px] font-bold bg-white dark:bg-labCard text-emerald-600 dark:text-emerald-400 shadow-sm cursor-pointer">1×</button>
-            <button onclick="setPlaybackRate(2)" id="rate-2" class="rate-btn px-2 py-1 rounded-md text-[10px] text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white cursor-pointer">2×</button></div>
+            <button onclick="setPlaybackRate(2)" id="rate-2" class="rate-btn px-2 py-1 rounded-md text-[10px] text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white cursor-pointer">2×</button>
+          </div>
+        </div>
       </div>
+
+      <!-- Run Configuration (CLI flags) -->
       <div class="studio-card rounded-2xl bg-white dark:bg-labCard border border-slate-200/90 dark:border-labBorder p-4 space-y-3">
-        <h2 class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Run Configuration</h2>
-        <div class="text-[10px] text-slate-400">Dataset range</div>
-        <div class="grid grid-cols-2 rounded-lg p-1 bg-slate-100 dark:bg-labSub border border-slate-200 dark:border-labBorder"><button id="modeFullBtn" onclick="setCliMode('full')" class="px-2.5 py-1 rounded-md text-[11px] font-semibold bg-white dark:bg-labCard text-emerald-600 dark:text-emerald-400 shadow-sm cursor-pointer transition">
+        <div class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Run Configuration</div>
+
+        <div class="space-y-1.5">
+          <div class="text-[10px] text-slate-400">Dataset range</div>
+          <div class="grid grid-cols-2 rounded-lg p-0.5 bg-slate-100 dark:bg-labSub border border-slate-200 dark:border-labBorder">
+            <button id="modeFullBtn" onclick="setCliMode('full')" class="px-2.5 py-1 rounded-md text-[11px] font-semibold bg-white dark:bg-labCard text-emerald-600 dark:text-emerald-400 shadow-sm cursor-pointer transition">
               FULL: 100M–500M
             </button>
             <button id="modeQuickBtn" onclick="setCliMode('quick')" class="px-2.5 py-1 rounded-md text-[11px] font-medium text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200 cursor-pointer transition">
               QUICK: 100K–10M
-            </button></div>
-        <label for="activeDatasetSelect" class="block text-[10px] text-slate-400">Target N</label>
-        <div class="rounded-lg p-1 bg-slate-100 dark:bg-labSub border border-slate-200 dark:border-labBorder"><select id="activeDatasetSelect" class="w-full bg-transparent font-semibold text-slate-900 dark:text-emerald-400 focus:outline-none cursor-pointer">
+            </button>
+          </div>
+        </div>
+
+        <div class="space-y-1.5">
+          <label for="activeDatasetSelect" class="block text-[10px] text-slate-400">Target N</label>
+          <div class="px-2.5 py-1.5 rounded-lg bg-slate-100 dark:bg-labSub border border-slate-200 dark:border-labBorder">
+            <select id="activeDatasetSelect" class="w-full bg-transparent font-semibold text-slate-900 dark:text-emerald-400 focus:outline-none cursor-pointer">
               <!-- Populated dynamically -->
-            </select></div>
-        <div class="text-[10px] text-slate-400">Threads per block (--threads=)</div>
-        <div class="grid grid-cols-3 gap-1 rounded-lg p-1 bg-slate-100 dark:bg-labSub border border-slate-200 dark:border-labBorder"><button onclick="setCliThreads(128)" id="th-128" class="th-btn px-2 py-0.5 rounded text-[11px] text-slate-500 dark:text-slate-400 hover:text-white cursor-pointer">128</button>
+            </select>
+          </div>
+        </div>
+
+        <div class="space-y-1.5">
+          <div class="text-[10px] text-slate-400">Threads per block (--threads=)</div>
+          <div class="grid grid-cols-3 gap-1 p-1 rounded-lg bg-slate-100 dark:bg-labSub border border-slate-200 dark:border-labBorder">
+            <button onclick="setCliThreads(128)" id="th-128" class="th-btn px-2 py-0.5 rounded text-[11px] text-slate-500 dark:text-slate-400 hover:text-white cursor-pointer">128</button>
             <button onclick="setCliThreads(256)" id="th-256" class="th-btn px-2 py-0.5 rounded text-[11px] font-bold bg-emerald-500/20 text-emerald-600 dark:text-emerald-400 border border-emerald-500/30 cursor-pointer">256</button>
-            <button onclick="setCliThreads(512)" id="th-512" class="th-btn px-2 py-0.5 rounded text-[11px] text-slate-500 dark:text-slate-400 hover:text-white cursor-pointer">512</button></div>
-        <div class="text-[10px] text-slate-400">Run order</div>
-        <button id="orderToggleBtn" onclick="toggleCliOrder()" class="w-full justify-between px-2.5 py-1.5 rounded-lg bg-slate-100 dark:bg-labSub border border-slate-200 dark:border-labBorder text-slate-700 dark:text-slate-300 hover:border-emerald-500/40 flex items-center gap-1.5 cursor-pointer transition">
+            <button onclick="setCliThreads(512)" id="th-512" class="th-btn px-2 py-0.5 rounded text-[11px] text-slate-500 dark:text-slate-400 hover:text-white cursor-pointer">512</button>
+          </div>
+        </div>
+
+        <div class="space-y-1.5">
+          <div class="text-[10px] text-slate-400">Run order</div>
+          <button id="orderToggleBtn" onclick="toggleCliOrder()" class="w-full px-2.5 py-1.5 rounded-lg bg-slate-100 dark:bg-labSub border border-slate-200 dark:border-labBorder text-slate-700 dark:text-slate-300 hover:border-emerald-500/40 flex items-center justify-between gap-1.5 cursor-pointer transition">
             <span id="orderLabel" class="font-semibold text-slate-900 dark:text-white">Ascending</span>
+            <svg class="w-3.5 h-3.5 text-slate-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M7 16V4m0 0L3 8m4-4l4 4m6 0v12m0 0l4-4m-4 4l-4-4"/></svg>
           </button>
+        </div>
       </div>
-      <div class="studio-card rounded-2xl bg-white dark:bg-labCard border border-slate-200/90 dark:border-labBorder p-4 space-y-3">
-        <h2 class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Live Readouts</h2>
-        <div class="flex justify-between"><span>Interval</span><strong>[0.0, 2.0]</strong></div>
-        <div class="flex justify-between"><span>Step dx</span><strong id="stageDxReadout" class="text-emerald-600 dark:text-emerald-400">2.00e-8</strong></div>
-        <div class="flex justify-between"><span>Median speedup</span><strong id="stageLiveSpeedup" class="text-amber-500 font-bold">--×</strong></div>
+
+      <!-- Live Readouts -->
+      <div class="studio-card rounded-2xl bg-white dark:bg-labCard border border-slate-200/90 dark:border-labBorder p-4 space-y-2.5">
+        <div class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Live Readouts</div>
+        <div class="flex items-center justify-between"><span class="text-slate-500 dark:text-slate-400">Interval</span><strong class="text-slate-800 dark:text-slate-200">[0.0, 2.0]</strong></div>
+        <div class="flex items-center justify-between"><span class="text-slate-500 dark:text-slate-400">Step dx</span><strong id="stageDxReadout" class="text-emerald-600 dark:text-emerald-400">2.00e-8</strong></div>
+        <div class="flex items-center justify-between pt-2 border-t border-slate-100 dark:border-labBorder"><span class="text-slate-500 dark:text-slate-400">Median speedup</span><strong id="stageLiveSpeedup" class="text-base text-amber-500 font-bold">--×</strong></div>
       </div>
-      <nav class="studio-card rounded-2xl bg-white dark:bg-labCard border border-slate-200/90 dark:border-labBorder p-4 space-y-3 !p-2 !space-y-0" aria-label="Sections">
-          <a href="#stage-execution" class="block px-2.5 py-2 rounded-lg text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-labSub">01 Execution Stage</a>
-          <a href="#stage-integrand" class="block px-2.5 py-2 rounded-lg text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-labSub">02 Integrand Canvas</a>
-          <a href="#stage-benchmarks" class="block px-2.5 py-2 rounded-lg text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-labSub">03 Benchmarks</a>
+
+      <!-- Section Navigation -->
+      <nav class="studio-card rounded-2xl bg-white dark:bg-labCard border border-slate-200/90 dark:border-labBorder p-2 space-y-0.5" aria-label="Sections">
+        <a href="#stage-execution" data-nav="stage-execution" class="section-link flex items-center gap-2 px-2.5 py-2 rounded-lg text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-labSub transition">
+          <span class="px-1.5 py-0.5 rounded bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 text-[10px] font-bold">01</span><span>Execution Stage</span>
+        </a>
+        <a href="#stage-integrand" data-nav="stage-integrand" class="section-link flex items-center gap-2 px-2.5 py-2 rounded-lg text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-labSub transition">
+          <span class="px-1.5 py-0.5 rounded bg-teal-500/15 text-teal-600 dark:text-teal-400 text-[10px] font-bold">02</span><span>Integrand Canvas</span>
+        </a>
+        <a href="#stage-benchmarks" data-nav="stage-benchmarks" class="section-link flex items-center gap-2 px-2.5 py-2 rounded-lg text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-labSub transition">
+          <span class="px-1.5 py-0.5 rounded bg-amber-500/15 text-amber-600 dark:text-amber-400 text-[10px] font-bold">03</span><span>Benchmarks</span>
+        </a>
       </nav>
     </aside>
-    <div class="min-w-0 space-y-6">
 
+  <!-- MAIN WORKSPACE -->
+  <main class="min-w-0 space-y-6">
 
     <!-- ======================================================================= -->
     <!-- SECTION 1: SIDE-BY-SIDE EXECUTION STAGE (THE RENDER MACHINE)            -->
@@ -202,7 +241,6 @@
           <span class="px-2 py-0.5 rounded bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 font-mono text-[11px] font-bold">STAGE 01</span>
           <h2 class="font-display text-base sm:text-lg font-bold text-slate-900 dark:text-white">Side-by-Side Execution Stage (The Render Machine)</h2>
         </div>
-
       </div>
 
       <div class="grid grid-cols-1 xl:grid-cols-2 gap-5">
@@ -307,7 +345,7 @@
                 <span id="smGridTitle">Streaming Multiprocessors (26 SMs × 16 = 416 launch blocks)</span>
                 <span id="gpuPctReadout" class="text-emerald-500 font-bold">0%</span>
               </div>
-              <div id="smBlockGrid" class="grid grid-cols-[repeat(13,minmax(0,1fr))] sm:grid-cols-[repeat(26,minmax(0,1fr))] gap-1">
+              <div id="smBlockGrid" class="grid grid-cols-[repeat(auto-fill,minmax(1.25rem,1fr))] gap-1">
                 <!-- Populated by JS -->
               </div>
             </div>
@@ -531,8 +569,8 @@
       </div>
     </section>
 
-    </div>
   </main>
+  </div>
 
   <!-- ========================================================================= -->
   <!-- CONSOLE OUTPUT LOG IMPORTER MODAL                                         -->
@@ -571,7 +609,7 @@
 
       <div class="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-slate-200 dark:border-labBorder">
         <button onclick="fillSampleLogs()" class="px-3 py-2 rounded-xl bg-slate-100 dark:bg-labSub hover:bg-slate-200 dark:hover:bg-slate-800 text-xs font-mono text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-labBorder cursor-pointer">
-          Insert Sample RTX 5060 Logs
+          Load Recorded Quick Logs
         </button>
         <div class="flex items-center gap-2">
           <button id="cancelModalBtn" class="px-4 py-2 rounded-xl bg-slate-100 dark:bg-labSub hover:bg-slate-200 dark:hover:bg-slate-800 text-xs font-semibold text-slate-700 dark:text-slate-300 cursor-pointer">
@@ -1524,6 +1562,28 @@
         drawSpeedupLineChart();
       });
     });
+  </script>
+  <script>
+    // Highlight the sidebar link of the section currently in view
+    (() => {
+      const links = document.querySelectorAll('.section-link');
+      const activeCls = ['bg-emerald-500/10', 'text-emerald-700', 'dark:text-emerald-300', 'font-semibold'];
+      const observer = new IntersectionObserver(entries => {
+        entries.forEach(entry => {
+          if (!entry.isIntersecting) return;
+          links.forEach(link => {
+            const active = link.dataset.nav === entry.target.id;
+            activeCls.forEach(className => link.classList.toggle(className, active));
+            if (active) link.setAttribute('aria-current', 'location');
+            else link.removeAttribute('aria-current');
+          });
+        });
+      }, { rootMargin: '-30% 0px -60% 0px' });
+      ['stage-execution', 'stage-integrand', 'stage-benchmarks'].forEach(id => {
+        const el = document.getElementById(id);
+        if (el) observer.observe(el);
+      });
+    })();
   </script>
 </body>
 </html>
