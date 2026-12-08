@@ -3,118 +3,149 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="theme-color" content="#f5f2e9">
+<meta name="theme-color" content="#0d1018">
 <link rel="icon" href="data:,">
 <title>Numerical Integration Render Engine</title>
 <style>
   :root {
-    color-scheme: light;
-    --paper: #f5f2e9;
-    --surface: #fffdf7;
-    --ink: #242723;
-    --muted: #585e55;
-    --line: #d3d3c6;
-    --green: #265b48;
-    --mint: #e5eee1;
-    --orange: #ac401d;
+    color-scheme: dark;
+    --bg: #0d1018;
+    --panel: #151a27;
+    --well: #101421;
+    --line: #2a3245;
+    --ink: #ecf1ff;
+    --muted: #a6b3cc;
+    --dim: #8593af;
+    --accent: #aebeff;
+    --accent-well: #242f54;
+    --signal: #ffc179;
+    --chart-axis: #8e9fc0;
+    --chart-grid: #253149;
+    --chart-curve: #dce5ff;
+    --chart-done: #6f95e2;
+    --chart-pending: #7484a62e;
     --mono: Consolas, "Courier New", monospace;
-    font: 16px/1.48 "Segoe UI", system-ui, sans-serif;
+    font: 15px/1.48 "Segoe UI", system-ui, sans-serif;
   }
   * { box-sizing: border-box; }
-  body { margin: 0; background: var(--paper); color: var(--ink); }
-  main { width: min(91rem, calc(100% - 4rem)); margin: auto; padding: 1.75rem 0 3.25rem; }
-  header, .heading, .workspace-head, .transport, .settings, .readouts, .scrub { display: flex; align-items: center; }
-  header { justify-content: space-between; gap: 1rem; padding-bottom: .75rem; border-bottom: 1px solid var(--line); }
-  header a { color: var(--green); font-size: .9rem; font-weight: 650; text-underline-offset: .2em; }
-  .course, .label, .plot-note, .table-note { color: var(--muted); }
-  .course { font-size: .9rem; }
-  .heading { justify-content: space-between; flex-wrap: wrap; gap: .65rem 2rem; margin: 1.5rem 0 1.35rem; }
+  body { margin: 0; background: var(--bg); color: var(--ink); }
+  main { width: min(112rem, calc(100% - 3rem)); margin: auto; padding: 1.2rem 0 3rem; }
   h1, h2, p, figure { margin: 0; }
-  h1 { font-size: clamp(1.85rem, 3.9vw, 3.6rem); line-height: 1.03; letter-spacing: -.055em; font-weight: 730; }
-  h2 { font-size: 1.08rem; letter-spacing: -.015em; }
-  .heading p { margin-top: .5rem; color: var(--muted); }
-  .mode { display: flex; gap: .25rem; padding: .22rem; background: #eae9de; border: 1px solid var(--line); border-radius: .6rem; }
-  button, select { font: inherit; color: var(--ink); border: 1px solid var(--line); background: var(--surface); border-radius: .39rem; min-height: 2.35rem; }
-  button { cursor: pointer; padding: .3rem .8rem; font-weight: 630; }
-  select { padding: .3rem 1.4rem .3rem .55rem; }
-  :focus-visible { outline: 3px solid var(--orange); outline-offset: 3px; }
-  button:hover:not(:disabled) { border-color: var(--green); }
-  button:disabled { opacity: .48; cursor: default; }
+  .masthead, .workspace-head, .transport, .playback, .settings, .scrub { display: flex; align-items: center; }
+  .masthead { justify-content: space-between; flex-wrap: wrap; gap: .7rem 2rem; margin-bottom: 1rem; }
+  .identity { display: flex; align-items: center; gap: .8rem; }
+  .mark { display: grid; place-items: center; flex: 0 0 2.7rem; height: 2.7rem; border: 1px solid #49577f; border-radius: .6rem; background: #273356; color: #dbe3ff; font: 1.9rem/1 Georgia, serif; }
+  h1 { font-size: clamp(1.25rem, 2.1vw, 1.94rem); line-height: 1.07; letter-spacing: -.035em; font-weight: 720; }
+  h2 { font-size: 1.07rem; line-height: 1.3; letter-spacing: -.012em; }
+  .identity p { margin-top: .2rem; color: var(--muted); font-size: .82rem; }
+  .masthead a { color: var(--ink); border: 1px solid var(--line); background: var(--panel); border-radius: .42rem; padding: .38rem .62rem; font-size: .83rem; font-weight: 650; text-decoration: none; }
+  .masthead a:hover { border-color: var(--accent); }
+  .transport { flex-wrap: wrap; gap: .68rem 1rem; padding: .68rem .76rem; border: 1px solid var(--line); border-radius: .72rem; background: var(--panel); }
+  .mode { display: flex; gap: .18rem; padding: .18rem; background: var(--well); border: 1px solid var(--line); border-radius: .47rem; }
+  button, select { font: inherit; color: var(--ink); border: 1px solid #37415a; background: #1c2436; border-radius: .36rem; min-height: 2.1rem; font-size: .84rem; }
+  button { cursor: pointer; padding: .27rem .61rem; font-weight: 640; }
+  select { padding: .2rem .52rem; }
+  :focus-visible { outline: 2px solid var(--signal); outline-offset: 3px; }
+  button:hover:not(:disabled) { border-color: var(--accent); }
+  button:disabled { opacity: .43; cursor: default; }
   .mode button { border-color: transparent; background: transparent; }
-  .mode button[aria-pressed="true"], #play { color: white; background: var(--green); }
-  #play { min-width: 5.4rem; border-color: var(--green); }
-  .machine { border: 1px solid var(--line); background: var(--surface); border-radius: .85rem; overflow: hidden; }
-  .transport { flex-wrap: wrap; gap: .55rem 1.25rem; padding: .85rem 1.15rem; border-bottom: 1px solid var(--line); }
-  .playback, .settings { display: flex; gap: .45rem; flex-wrap: wrap; }
-  .settings { gap: .65rem 1.1rem; }
-  .settings label { display: flex; gap: .45rem; align-items: center; font-size: .87rem; color: var(--muted); }
-  .scrub { gap: .7rem; flex: 1 1 14rem; }
-  input[type="range"] { accent-color: var(--green); margin: 0; min-width: 4rem; width: 100%; }
-  #step-count { flex: 0 0 auto; color: var(--muted); font: .84rem var(--mono); }
-  .readouts { display: grid; grid-template-columns: repeat(4, 1fr); border-bottom: 1px solid var(--line); }
-  .readouts > div { padding: .62rem 1.15rem; }
-  .readouts > div + div { border-left: 1px solid var(--line); }
-  .label { display: block; font-size: .75rem; }
-  .value { display: block; margin-top: .12rem; font: 650 clamp(.9rem, 1.48vw, 1.22rem)/1.3 var(--mono); }
-  .workspace { display: grid; grid-template-columns: minmax(0, 1.8fr) minmax(19rem, 1fr); }
-  figure { padding: 1.05rem 1.15rem .95rem; }
-  .workspace-head { justify-content: space-between; gap: .4rem .9rem; flex-wrap: wrap; margin-bottom: .55rem; }
-  .interval, .phase-count { color: var(--muted); font: .8rem var(--mono); }
-  canvas { display: block; width: 100%; height: clamp(15rem, 26vw, 24rem); border: 1px solid var(--line); border-radius: .42rem; background: #fcfbf3; }
-  figcaption { margin-top: .6rem; font-size: .82rem; }
-  .legend { display: flex; gap: .38rem 1rem; flex-wrap: wrap; margin-bottom: .17rem; }
-  .legend span { display: flex; align-items: center; gap: .36rem; }
-  .swatch { width: .78rem; height: .68rem; display: inline-block; border-radius: .12rem; border: 1px solid #879185; }
-  .swatch.curve { height: .18rem; border: 0; background: var(--ink); }
-  .swatch.evaluated { background: #80ad97; }
-  .swatch.current { background: #e88357; border-color: #ac401d; }
-  .inspector { min-width: 0; padding: 1.05rem 1.15rem; border-left: 1px solid var(--line); background: #faf8ef; }
-  .flow { display: flex; flex-wrap: wrap; gap: .25rem .35rem; padding: 0; margin: 0 0 .58rem; list-style: none; }
-  .flow li { padding: .15rem .35rem; font-size: .72rem; color: var(--muted); border: 1px solid var(--line); border-radius: .25rem; }
-  .flow li[aria-current="step"] { color: var(--green); font-weight: 700; background: var(--mint); border-color: #8ba89b; }
-  .trace { padding: .65rem .76rem; background: var(--mint); border-left: 3px solid var(--green); min-height: 6.05rem; }
-  .trace strong { display: block; margin-bottom: .2rem; font-size: .91rem; }
-  .trace p { font-size: .83rem; color: #3a4f43; }
-  .trace code { display: block; font: .78rem/1.45 var(--mono); margin-top: .3rem; overflow-wrap: anywhere; }
-  .lane-heading { margin: .7rem 0 .27rem; font-size: .78rem; color: var(--muted); }
-  .lanes { display: grid; gap: .27rem; }
-  .block { display: grid; grid-template-columns: 3.3rem repeat(4, minmax(0, 1fr)); align-items: center; gap: .23rem; }
-  .block-name { font: .73rem var(--mono); }
-  .cell { border: 1px solid var(--line); border-radius: .24rem; background: var(--surface); text-align: center; padding: .17rem .12rem; min-width: 0; }
-  .cell strong, .cell small { display: block; font: .67rem/1.24 var(--mono); overflow: hidden; text-overflow: ellipsis; }
+  .mode button[aria-pressed="true"] { background: var(--accent-well); border-color: #546693; color: #dbe4ff; }
+  #play { min-width: 5rem; color: #111a30; background: var(--accent); border-color: var(--accent); }
+  #play:hover { background: #c2ceff; }
+  .playback { gap: .3rem; flex-wrap: wrap; }
+  .settings { gap: .38rem .74rem; flex-wrap: wrap; }
+  .settings label { display: flex; gap: .38rem; align-items: center; font-size: .79rem; color: var(--muted); }
+  .scrub { gap: .55rem; flex: 1 1 12rem; }
+  input[type="range"] { accent-color: var(--accent); margin: 0; min-width: 4rem; width: 100%; cursor: pointer; }
+  #step-count { flex: 0 0 auto; color: var(--muted); font: .78rem var(--mono); }
+  .readouts { margin: .78rem 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: .63rem; }
+  .readouts > div { min-width: 0; padding: .67rem .84rem; border: 1px solid var(--line); border-radius: .55rem; background: var(--panel); }
+  .readouts > div:first-child { border-top-color: #6d82c4; }
+  .readouts > div:nth-child(2) { border-top-color: #9f7653; }
+  .label { display: block; color: var(--muted); font-size: .72rem; font-weight: 650; letter-spacing: .035em; }
+  .value { display: block; margin-top: .16rem; color: var(--ink); font: 650 clamp(1.01rem, 1.5vw, 1.32rem)/1.3 var(--mono); }
+  #progress { color: var(--accent); }
+  #estimate { color: var(--signal); }
+  .workspace { display: grid; grid-template-columns: minmax(0, 1.65fr) minmax(23.5rem, 1fr); gap: .75rem; }
+  .workspace > * { min-width: 0; border: 1px solid var(--line); border-radius: .7rem; background: var(--panel); overflow: hidden; }
+  .workspace-head { justify-content: space-between; gap: .35rem .75rem; flex-wrap: wrap; min-height: 3.15rem; padding: .65rem .88rem; border-bottom: 1px solid var(--line); }
+  .interval, .phase-count { padding: .14rem .42rem; border: 1px solid #394667; border-radius: .32rem; background: var(--well); color: var(--accent); font: .75rem/1.4 var(--mono); }
+  .phase-count:empty { display: none; }
+  .graph-body, .inspector-body { padding: .78rem .86rem; }
+  .graph-body { padding-bottom: 0; }
+  canvas { display: block; width: 100%; height: clamp(19rem, 27vw, 29rem); border: 1px solid var(--line); border-radius: .44rem; background: var(--well); }
+  figcaption { padding: .62rem .86rem .8rem; font-size: .79rem; }
+  .legend { display: flex; gap: .33rem .85rem; flex-wrap: wrap; margin-bottom: .24rem; color: var(--ink); }
+  .legend span { display: flex; align-items: center; gap: .33rem; }
+  .swatch { width: .67rem; height: .6rem; display: inline-block; border-radius: .13rem; }
+  .swatch.curve { height: .13rem; background: var(--chart-curve); }
+  .swatch.evaluated { background: var(--chart-done); }
+  .swatch.current { background: var(--signal); }
+  .plot-note, .table-note { color: var(--muted); }
+  .flow { display: flex; flex-wrap: wrap; gap: .28rem; padding: 0; margin: 0 0 .68rem; list-style: none; }
+  .flow li { padding: .19rem .36rem; font-size: .71rem; color: var(--muted); border: 1px solid #323c56; border-radius: .3rem; background: var(--well); }
+  .flow li[aria-current="step"] { color: #e0e8ff; font-weight: 700; background: var(--accent-well); border-color: #687dbb; }
+  .trace { padding: .7rem .73rem; min-height: 7.8rem; border: 1px solid #394667; border-left: 3px solid var(--accent); border-radius: .4rem; background: var(--well); }
+  .trace strong { display: block; font-size: .93rem; }
+  .trace p { margin-top: .18rem; font-size: .82rem; color: var(--muted); }
+  .trace code { display: block; font: .77rem/1.45 var(--mono); margin-top: .38rem; color: var(--accent); overflow-wrap: anywhere; }
+  .lane-heading { margin: .82rem 0 .35rem; font-size: .77rem; font-weight: 650; color: var(--muted); }
+  .lanes { display: grid; gap: .35rem; }
+  .block { display: grid; grid-template-columns: 3.5rem repeat(4, minmax(0, 1fr)); align-items: center; gap: .31rem; }
+  .block-name { color: var(--muted); font: .76rem var(--mono); }
+  .cell { border: 1px solid #394765; border-radius: .28rem; background: #1b2436; text-align: center; padding: .31rem .14rem; min-width: 0; }
+  .cell strong, .cell small { display: block; font: .72rem/1.25 var(--mono); overflow: hidden; text-overflow: ellipsis; }
   .cell small { color: var(--muted); }
-  .cell[data-active="true"] { border-color: #c46139; background: #fbe3d5; }
-  .cell[data-retired="true"] { background: #eeeee4; color: var(--muted); }
-  .cpu-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .35rem; }
-  .cpu-fields .cell { padding: .38rem; text-align: left; }
-  .cpu-fields strong { font-size: .82rem; }
-  .cpu-fields small { margin-bottom: .16rem; }
-  .native { font-size: .77rem; color: var(--muted); margin-top: .65rem; }
-  .results { margin-top: 1.4rem; }
-  .results h2 { font-size: 1.25rem; }
-  .table-note { margin-top: .23rem; font-size: .87rem; }
-  .table-scroll { overflow-x: auto; margin-top: .6rem; border: 1px solid var(--line); border-radius: .55rem; background: var(--surface); }
+  .cell strong { font-size: .82rem; margin-top: .11rem; }
+  .cell[data-active="true"] { border-color: #b77c48; background: #392a26; color: var(--signal); }
+  .cell[data-active="true"] small { color: #f1c79c; }
+  .cell[data-retired="true"] { background: var(--well); border-color: var(--line); color: var(--dim); }
+  .cpu-fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(7rem, 100%), 1fr)); gap: .35rem; }
+  .cpu-fields .cell { padding: .5rem; text-align: left; }
+  .native { font-size: .76rem; color: var(--muted); margin-top: .75rem; padding-top: .58rem; border-top: 1px solid var(--line); }
+  .results { margin-top: 1.15rem; }
+  .results h2 { font-size: 1.15rem; }
+  .table-note { margin-top: .22rem; font-size: .82rem; }
+  .table-scroll { overflow-x: auto; margin-top: .59rem; border: 1px solid var(--line); border-radius: .55rem; background: var(--panel); }
   table { border-collapse: collapse; width: 100%; min-width: 26rem; font-variant-numeric: tabular-nums; }
-  th, td { text-align: right; padding: .43rem .7rem; border-bottom: 1px solid var(--line); font-size: .85rem; white-space: nowrap; }
+  th, td { text-align: right; padding: .49rem .8rem; border-bottom: 1px solid var(--line); font-size: .82rem; white-space: nowrap; }
+  thead { background: var(--well); }
   thead th { color: var(--muted); }
   th:first-child { text-align: left; }
+  td:last-child { color: var(--accent); font-weight: 650; }
   tr:last-child td, tbody tr:last-child th { border-bottom: 0; }
-  @media (max-width: 57rem) { main { width: calc(100% - 2rem); } .workspace { grid-template-columns: 1fr; } .inspector { border-top: 1px solid var(--line); border-left: 0; } }
-  @media (max-width: 34rem) { main { width: calc(100% - 1.15rem); padding-top: .65rem; } .heading { margin: 1rem 0; } .readouts { grid-template-columns: repeat(2, 1fr); } .readouts > div:nth-child(3) { border-left: 0; } .readouts > div:nth-child(n+3) { border-top: 1px solid var(--line); } .transport, figure, .inspector { padding: .65rem; } .readouts > div { padding-inline: .65rem; } }
+  @media (max-width: 56rem) {
+    main { width: calc(100% - 1.55rem); }
+    .workspace { grid-template-columns: 1fr; }
+    canvas { height: clamp(15rem, 46vw, 22rem); }
+  }
+  @media (max-width: 34rem) {
+    main { width: calc(100% - 1.05rem); padding-top: .65rem; }
+    .masthead { margin-bottom: .75rem; }
+    .readouts { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .38rem; }
+    .playback { gap: .23rem; }
+    .transport { padding: .55rem; gap: .53rem .7rem; }
+    .graph-body, .inspector-body, figcaption { padding: .56rem; }
+    .graph-body { padding-bottom: 0; }
+    .readouts > div { padding: .5rem .58rem; }
+  }
 </style>
 </head>
 <body>
 <main>
-  <header><span class="course">AMCS2103 · Parallel Computing</span><a href="#benchmarks">Recorded results ↓</a></header>
-  <div class="heading">
-    <div><h1>Numerical Integration Render Engine</h1><p>Follow the midpoint rule through the sequential C++ loop or a scaled CUDA launch.</p></div>
-    <div class="mode" role="group" aria-label="Implementation">
-      <button type="button" id="sequential" aria-pressed="false">Sequential</button>
-      <button type="button" id="cuda" aria-pressed="true">CUDA</button>
+  <header class="masthead">
+    <div class="identity">
+      <span class="mark" aria-hidden="true">∫</span>
+      <div><h1>Numerical Integration Render Engine</h1><p>AMCS2103 · Midpoint integration on [0, 2]</p></div>
     </div>
-  </div>
-  <section class="machine" aria-label="Execution simulator">
+    <a href="#benchmarks">Recorded results ↓</a>
+  </header>
+  <section aria-label="Execution simulator">
     <div class="transport">
+      <div class="mode" role="group" aria-label="Implementation">
+        <button type="button" id="sequential" aria-pressed="false">Sequential</button>
+        <button type="button" id="cuda" aria-pressed="true">CUDA</button>
+      </div>
       <div class="playback">
         <button type="button" id="play">▶ Play</button>
         <button type="button" id="previous" aria-label="Previous step">−1 Step</button>
@@ -136,19 +167,23 @@
     <div class="workspace">
       <figure>
         <div class="workspace-head"><h2>Midpoint work map</h2><span class="interval" id="interval"></span></div>
-        <canvas id="plot" role="img" aria-label="The assignment integrand and its signed midpoint rectangles from x equals zero to two"></canvas>
+        <div class="graph-body">
+          <canvas id="plot" role="img" aria-label="The assignment integrand and its signed midpoint rectangles from x equals zero to two"></canvas>
+        </div>
         <figcaption>
           <div class="legend"><span><i class="swatch curve"></i> Integrand f(x)</span><span><i class="swatch evaluated"></i> Evaluated</span><span><i class="swatch current"></i> Current step</span></div>
-          <p class="plot-note">The graph uses the assignment’s oscillating integrand. Rectangles below zero subtract from the sum.</p>
+          <p class="plot-note">Rectangles below zero subtract from the sum.</p>
         </figcaption>
       </figure>
       <aside class="inspector" aria-labelledby="inspector-title">
         <div class="workspace-head"><h2 id="inspector-title">Execution inspector</h2><span class="phase-count" id="launch"></span></div>
-        <ol class="flow" id="flow" aria-label="Execution phases"></ol>
-        <div class="trace"><strong id="phase"></strong><p id="explanation"></p><code id="operation"></code></div>
-        <p class="lane-heading" id="lane-heading"></p>
-        <div id="lanes" class="lanes" aria-label="Current partial sums"></div>
-        <p class="native" id="configuration"></p>
+        <div class="inspector-body">
+          <ol class="flow" id="flow" aria-label="Execution phases"></ol>
+          <div class="trace"><strong id="phase"></strong><p id="explanation"></p><code id="operation"></code></div>
+          <p class="lane-heading" id="lane-heading"></p>
+          <div id="lanes" class="lanes" aria-label="Current partial sums"></div>
+          <p class="native" id="configuration"></p>
+        </div>
       </aside>
     </div>
   </section>
@@ -279,6 +314,11 @@ let index = 0;
 let points, frames, dx, timer;
 const plot = $('plot');
 const ctx = plot.getContext('2d');
+const plotStyle = getComputedStyle(plot);
+const chartColors = Object.fromEntries(['axis', 'grid', 'curve', 'done', 'pending'].map(name =>
+  [name, plotStyle.getPropertyValue(`--chart-${name}`).trim()]
+));
+const activeColor = plotStyle.getPropertyValue('--signal').trim();
 const curve = Array.from({ length: 1401 }, (_, i) => integrand(2 * i / 1400));
 const yLimit = Math.ceil(Math.max(...curve.map(Math.abs)) / 20) * 20;
 const decimal = value => value.toFixed(6);
@@ -322,12 +362,19 @@ function drawPlot() {
   ctx.clearRect(0, 0, w, h);
   const x = fraction => 42 + fraction * (w - 58);
   const y = value => 14 + (yLimit - value) * (h - 42) / (2 * yLimit);
+  if (frame.first !== undefined) {
+    const start = x(frame.first / points.length);
+    const end = x((frame.first + frame.count) / points.length);
+    ctx.fillStyle = '#aebeff13';
+    ctx.fillRect(start, y(yLimit), end - start, y(-yLimit) - y(yLimit));
+  }
   ctx.font = '11px Consolas, monospace';
+  ctx.lineWidth = 1;
   ctx.textAlign = 'right';
   for (const value of [-yLimit, -yLimit / 2, 0, yLimit / 2, yLimit]) {
-    ctx.strokeStyle = value === 0 ? '#7b8176' : '#dcdcd0';
+    ctx.strokeStyle = value === 0 ? chartColors.axis : chartColors.grid;
     ctx.beginPath(); ctx.moveTo(x(0), y(value)); ctx.lineTo(x(1), y(value)); ctx.stroke();
-    ctx.fillStyle = '#585e55';
+    ctx.fillStyle = chartColors.axis;
     ctx.fillText(value, x(0) - 7, y(value) + 3);
   }
   ctx.textAlign = 'center';
@@ -336,13 +383,13 @@ function drawPlot() {
   for (const [i, { value }] of points.entries()) {
     const active = i >= frame.activeStart && i < frame.completed;
     const middle = x((i + .5) / points.length);
-    ctx.fillStyle = active ? '#e88357' : i < frame.completed ? '#80ad97' : '#b7bfaf66';
+    ctx.fillStyle = active ? activeColor : i < frame.completed ? chartColors.done : chartColors.pending;
     ctx.fillRect(x(i / points.length), Math.min(y(0), y(value)), Math.max(.58, width - .4), Math.abs(y(value) - y(0)));
     if (active) {
       ctx.beginPath(); ctx.arc(middle, y(value), 2.2, 0, 2 * Math.PI); ctx.fill();
     }
   }
-  ctx.strokeStyle = '#293a31';
+  ctx.strokeStyle = chartColors.curve;
   ctx.lineWidth = 1.3;
   ctx.beginPath();
   ctx.moveTo(x(0), y(curve[0]));
