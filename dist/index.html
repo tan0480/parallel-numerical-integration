@@ -1,0 +1,121 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Midpoint Integration Benchmark</title>
+<style>
+:root{color-scheme:dark;--ink:#edf5f3;--sub:#a9bfbc;--line:#344b4d;--teal:#81efd4;--base:#102022;--panel:#172b2d;font:16px/1.55 system-ui,sans-serif}
+*{box-sizing:border-box}body{margin:0;color:var(--ink);background:var(--base)}main{width:min(69rem,calc(100% - 2.5rem));margin:auto;padding:3rem 0 4rem}
+header{display:flex;justify-content:space-between;align-items:center;gap:1rem;border-bottom:1px solid var(--line);padding-bottom:1rem;color:var(--sub)}nav{display:flex;gap:1.25rem}a{color:var(--teal);text-underline-offset:.28em}a:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid var(--teal);outline-offset:4px}
+h1,h2,p{margin:0}h1{font-size:clamp(2.25rem,6vw,4.5rem);line-height:1.03;letter-spacing:-.055em;max-width:15ch;margin:2.7rem 0 1rem}h2{font-size:clamp(1.35rem,2.4vw,2rem);letter-spacing:-.025em}p{color:var(--sub)}.intro{max-width:57ch;font-size:1.1rem;margin-bottom:2.5rem}
+section{border:1px solid var(--line);background:var(--panel);border-radius:1rem;padding:clamp(1.1rem,3vw,2rem);margin-top:1.25rem}.section-top{display:flex;justify-content:space-between;align-items:start;gap:.75rem 2rem;flex-wrap:wrap;margin-bottom:1.25rem}.section-top p{margin-top:.2rem}.pick{display:flex;align-items:center;gap:.65rem}select{font:inherit;color:var(--ink);border:1px solid #587577;border-radius:.45rem;background:var(--base);padding:.45rem .7rem;min-width:5rem}
+.bars{display:grid;gap:.65rem}.bar-row{display:grid;grid-template-columns:6rem 1fr 6.2rem;gap:.85rem;align-items:center}.bar-bg{height:.65rem;border-radius:.4rem;background:#253f40}.bar{display:block;height:100%;border-radius:.4rem}.timing{text-align:right;font-variant-numeric:tabular-nums}.note{font-size:.9rem;margin-top:1.2rem}.table-scroll{overflow-x:auto;margin-top:1.3rem}table{border-collapse:collapse;width:100%;min-width:31rem;font-variant-numeric:tabular-nums}th,td{padding:.6rem .5rem;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}th:first-child,td:first-child{text-align:left}thead th{color:var(--sub);font-size:.86rem}tbody tr[aria-current=true]{background:#224043;color:var(--ink)}
+.controls{display:grid;grid-template-columns:1fr max-content;gap:.4rem 1.5rem;align-items:center;margin-bottom:1rem}input{width:100%;accent-color:var(--teal)}#rect-count{grid-column:1}.result{display:flex;gap:.9rem 1.5rem;flex-wrap:wrap;list-style:none;padding:0;margin:1rem 0 0;color:var(--sub)}.result strong{color:var(--ink);font-variant-numeric:tabular-nums}canvas{display:block;width:100%;height:clamp(14rem,34vw,20rem);background:#102022;border-radius:.65rem}.formula{color:var(--ink)}
+@media(max-width:37rem){main{width:calc(100% - 1.5rem);padding-top:1rem}header{font-size:.9rem}nav{gap:.65rem}.bar-row{grid-template-columns:4.8rem 1fr 5.25rem;gap:.45rem}.timing{font-size:.85rem}.controls{grid-template-columns:1fr max-content}}
+</style>
+</head>
+<body>
+<main>
+<header><span>AMCS2103 · Parallel Computing</span><nav aria-label="Page sections"><a href="#benchmark">Results</a><a href="#method">Method</a></nav></header>
+<h1>Midpoint integration</h1>
+<p class="intro">Compare recorded runtimes for one numerical integration problem, then explore how the midpoint rule estimates an area.</p>
+<section id="benchmark" aria-labelledby="bench-title">
+ <div class="section-top"><div><h2 id="bench-title">Benchmark results</h2><p>Median execution time in milliseconds</p></div><label class="pick">Rectangles <select id="workload"><option value="0">100M</option><option value="1">200M</option><option value="2">300M</option><option value="3">400M</option><option value="4" selected>500M</option></select></label></div>
+ <div id="bars" class="bars" aria-live="polite"></div>
+ <p class="note">Recorded full-run results. OpenMP uses 12 threads and MPI uses 4 processes. The benchmarks used different test machines. Bar lengths use a linear scale.</p>
+ <div class="table-scroll" role="region" aria-label="All recorded median timings" tabindex="0"><table aria-label="Median timings in milliseconds by workload"><thead><tr><th scope="col">Rectangles</th><th scope="col">Sequential</th><th scope="col">OpenMP</th><th scope="col">MPI</th><th scope="col">CUDA</th></tr></thead><tbody id="timing-table"></tbody></table></div>
+</section>
+<section id="method" aria-labelledby="method-title">
+ <div class="section-top"><div><h2 id="method-title">Explore the midpoint rule</h2><p>Illustrative function <span class="formula">f(x) = x²</span> on <span class="formula">[0, 2]</span></p></div></div>
+ <div class="controls"><label for="rect-count">Number of rectangles</label><output id="count-out" for="rect-count">4</output><input id="rect-count" type="range" min="2" max="32" value="4"></div>
+ <canvas id="plot" role="img" aria-label="The curve x squared and midpoint rectangles on the interval from zero to two"></canvas>
+ <ul class="result" aria-live="polite"><li>Midpoint estimate <strong id="estimate"></strong></li><li>Exact area <strong>8/3</strong></li><li>Absolute error <strong id="error"></strong></li></ul>
+</section>
+</main>
+<script>
+"use strict";
+const workloads = [100, 200, 300, 400, 500];
+const ms = [
+ [8751.5762,1846.6057,1175.9208,243.5095],
+ [17438.1013,3605.6181,2417.4732,499.7122],
+ [25989.4243,5235.9617,3672.7316,767.2136],
+ [34500.9504,7685.3504,4970.2023,1076.7635],
+ [43708.7421,8211.1085,6263.6739,1278.6522]
+];
+const methods = ['Sequential','OpenMP','MPI','CUDA'];
+const colors = ['#aabdc9','#7eaffd','#e9bc76','#81efd4'];
+const format = new Intl.NumberFormat('en-MY',{minimumFractionDigits:2,maximumFractionDigits:2});
+const choice = document.querySelector('#workload');
+const bars = document.querySelector('#bars');
+const table = document.querySelector('#timing-table');
+for (const [i, timings] of ms.entries()) {
+ const row = table.insertRow();
+ const label = document.createElement('th');
+ label.scope = 'row';
+ label.textContent = `${workloads[i]}M`;
+ row.append(label);
+ for (const time of timings) row.insertCell().textContent = format.format(time);
+}
+function showBenchmark() {
+ const index = Number(choice.value);
+ const timings = ms[index];
+ const max = Math.max(...timings);
+ bars.replaceChildren();
+ for (const [i, method] of methods.entries()) {
+  const row = document.createElement('div');
+  row.className = 'bar-row';
+  row.innerHTML = `<span>${method}</span><span class="bar-bg" aria-hidden="true"><span class="bar"></span></span><span class="timing">${format.format(timings[i])}</span>`;
+  const bar = row.querySelector('.bar');
+  bar.style.width = `${timings[i] / max * 100}%`;
+  bar.style.background = colors[i];
+  bars.append(row);
+ }
+ for (const [i, row] of [...table.rows].entries()) row.setAttribute('aria-current', String(i === index));
+}
+const slider = document.querySelector('#rect-count');
+const canvas = document.querySelector('#plot');
+const ctx = canvas.getContext('2d');
+function showMethod() {
+ const n = Number(slider.value);
+ const dx = 2 / n;
+ let area = 0;
+ for (let i = 0; i < n; i++) area += ((i + 0.5) * dx) ** 2 * dx;
+ document.querySelector('#count-out').value = n;
+ document.querySelector('#estimate').textContent = area.toFixed(6);
+ document.querySelector('#error').textContent = Math.abs(area - 8/3).toFixed(6);
+ if (!ctx) return;
+ const w = canvas.clientWidth, h = canvas.clientHeight;
+ const dpr = window.devicePixelRatio || 1;
+ canvas.width = Math.round(w * dpr);
+ canvas.height = Math.round(h * dpr);
+ ctx.setTransform(dpr,0,0,dpr,0,0);
+ const x = value => 45 + value * (w-65)/2;
+ const y = value => h-36 - value * (h-62)/4;
+ ctx.font = '13px system-ui';
+ ctx.fillStyle = '#a9bfbc';
+ ctx.strokeStyle = '#344b4d';
+ for (let tick = 0; tick <= 4; tick++) {
+  ctx.beginPath(); ctx.moveTo(x(0),y(tick)); ctx.lineTo(x(2),y(tick)); ctx.stroke();
+  ctx.fillText(String(tick),23,y(tick)+4);
+ }
+ for (const tick of [0,0.5,1,1.5,2]) ctx.fillText(String(tick),x(tick)-5,h-14);
+ ctx.fillStyle = '#236858'; ctx.strokeStyle = '#4b9f8b';
+ for (let i = 0; i < n; i++) {
+  const height = ((i + 0.5) * dx) ** 2;
+  const left = x(i * dx), top = y(height), rw = x(dx)-x(0), rh = y(0)-top;
+  ctx.fillRect(left,top,rw,rh); ctx.strokeRect(left,top,rw,rh);
+ }
+ ctx.strokeStyle = '#b5ffe9'; ctx.lineWidth = 2.5;
+ ctx.beginPath(); ctx.moveTo(x(0),y(0));
+ for (let i = 1; i <= 100; i++) ctx.lineTo(x(i/50),y((i/50)**2));
+ ctx.stroke();
+}
+choice.addEventListener('change',showBenchmark);
+slider.addEventListener('input',showMethod);
+window.addEventListener('resize',showMethod);
+showBenchmark();
+showMethod();
+</script>
+</body>
+</html>
