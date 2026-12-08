@@ -1,0 +1,1529 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Extreme Numerical Integration — Sequential vs. CUDA Render Machine</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&family=Space+Grotesk:wght@600;700&display=swap" rel="stylesheet">
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', 'sans-serif'],
+            display: ['Space Grotesk', 'Inter', 'sans-serif'],
+            mono: ['JetBrains Mono', 'monospace'],
+          },
+          colors: {
+            labBg: '#090d14',
+            labCard: '#0f1520',
+            labSub: '#141c2b',
+            labBorder: '#1f293d',
+            emeraldAccent: '#10b981',
+            tealAccent: '#14b8a6',
+            cpuBlue: '#38bdf8',
+          }
+        }
+      }
+    }
+  </script>
+  <style>
+    body {
+      font-family: 'Inter', sans-serif;
+      transition: background-color 0.2s ease, color 0.2s ease;
+    }
+    .font-display { font-family: 'Space Grotesk', sans-serif; }
+    .font-mono { font-family: 'JetBrains Mono', monospace; }
+
+    /* Clean architectural studio grid & hairline surface polish */
+    .dark .studio-grid {
+      background-color: #070b12;
+      background-image:
+        linear-gradient(to right, rgba(148, 163, 184, 0.04) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(148, 163, 184, 0.04) 1px, transparent 1px);
+      background-size: 32px 32px;
+    }
+    .studio-grid {
+      background-color: #f4f6f9;
+      background-image:
+        linear-gradient(to right, rgba(15, 23, 42, 0.04) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(15, 23, 42, 0.04) 1px, transparent 1px);
+      background-size: 32px 32px;
+    }
+
+    .studio-card {
+      box-shadow: 0 1px 2px rgba(0, 0, 0, 0.05), 0 10px 25px -15px rgba(0, 0, 0, 0.25);
+    }
+
+    /* Smooth custom scrollbar */
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: rgba(100, 116, 139, 0.35); border-radius: 9999px; }
+    ::-webkit-scrollbar-thumb:hover { background: rgba(100, 116, 139, 0.55); }
+  </style>
+</head>
+<body class="studio-grid text-slate-900 dark:text-slate-100 min-h-screen antialiased selection:bg-emerald-500/30">
+
+  <!-- TOP STUDIO HEADER & TRANSPORT BAR -->
+  <header class="sticky top-0 z-40 border-b border-slate-200/90 dark:border-labBorder bg-white/92 dark:bg-labBg/92 backdrop-blur-md">
+    <div class="max-w-[1440px] mx-auto px-4 sm:px-6 py-3 space-y-3">
+      
+      <!-- Row 1: Title, Executable Pills, Theme & Log Importer -->
+      <div class="flex flex-wrap items-center justify-between gap-3">
+        <div class="flex items-center gap-3">
+          <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-emerald-400 via-emerald-500 to-teal-600 flex items-center justify-center text-slate-950 font-bold shadow-md shadow-emerald-500/20 shrink-0">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M9 3v2m6-2v2M9 19v2m6-2v2M5 9H3m2 6H3m18-6h-2m2 6h-2M7 19h10a2 2 0 002-2V7a2 2 0 00-2-2H7a2 2 0 00-2 2v10a2 2 0 002 2zM9 9h6v6H9V9z" />
+            </svg>
+          </div>
+          <div>
+            <div class="flex items-center gap-2">
+              <h1 class="font-display text-base sm:text-lg font-bold tracking-tight text-slate-900 dark:text-white leading-tight">
+                Extreme Numerical Integration — Sequential vs. CUDA Render Machine
+              </h1>
+              <span class="hidden sm:inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-mono font-semibold bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/25">
+                STUDIO v2.1
+              </span>
+            </div>
+            <div class="flex flex-wrap items-center gap-2 mt-1 text-[11px] font-mono">
+              <span class="px-2 py-0.5 rounded-md bg-sky-500/10 text-sky-600 dark:text-cpuBlue border border-sky-500/25">
+                SequentialHard.exe
+              </span>
+              <span class="text-slate-400">vs</span>
+              <span id="headerCudaPill" class="px-2 py-0.5 rounded-md bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/25">
+                CudaHard.exe --threads=256
+              </span>
+              <span class="hidden md:inline-block text-slate-400 ml-1">|</span>
+              <span class="hidden md:inline-block text-slate-500 dark:text-slate-400">FP64 Midpoint Riemann + Kahan Summation</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Right Actions: Paste Logs & Theme Toggle -->
+        <div class="flex items-center gap-2">
+          <button id="openLogModalBtn" class="px-3.5 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-semibold text-xs flex items-center gap-1.5 shadow-sm shadow-emerald-500/25 transition cursor-pointer">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+            </svg>
+            <span>Paste Real Output Logs</span>
+          </button>
+
+          <button id="themeToggleBtn" title="Toggle Dark / Light Theme" class="p-2 rounded-xl border border-slate-200 dark:border-labBorder bg-slate-100 dark:bg-labCard text-slate-600 dark:text-slate-300 hover:border-emerald-500/50 transition cursor-pointer">
+            <svg id="sunIcon" class="w-4 h-4 hidden dark:block" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.364 6.364l-.707-.707M6.343 6.343l-.707-.707m12.728 0l-.707.707M6.343 17.657l-.707.707M16 12a4 4 0 11-8 0 4 4 0 018 0z" />
+            </svg>
+            <svg id="moonIcon" class="w-4 h-4 block dark:hidden" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z" />
+            </svg>
+          </button>
+        </div>
+      </div>
+
+    </div>
+  </header>
+
+  <!-- Toast Banner -->
+  <div id="toastBanner" class="fixed bottom-5 right-5 z-50 hidden">
+    <div class="px-4 py-2.5 rounded-xl bg-slate-900 border border-emerald-500/50 text-white text-xs font-mono shadow-xl flex items-center gap-2">
+      <span class="w-2 h-2 rounded-full bg-emerald-400 animate-ping"></span>
+      <span id="toastMessage">Updated</span>
+    </div>
+  </div>
+
+  <!-- MAIN WORKSPACE -->
+  <main class="max-w-[1440px] mx-auto px-4 sm:px-6 py-6 lg:grid lg:grid-cols-[288px_minmax(0,1fr)] lg:gap-6 lg:items-start">
+    <aside class="mb-6 lg:mb-0 lg:sticky lg:top-24 lg:max-h-[calc(100vh-7rem)] lg:overflow-y-auto space-y-4 text-xs font-mono" aria-label="Simulator controls">
+      <div class="studio-card rounded-2xl bg-white dark:bg-labCard border border-slate-200/90 dark:border-labBorder p-4 space-y-3">
+        <h2 class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Playback</h2>
+        <button id="playPauseBtn" class="w-full justify-center px-3.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-semibold flex items-center gap-1.5 shadow-sm transition cursor-pointer">
+            <svg id="playIcon" class="w-3.5 h-3.5" fill="currentColor" viewBox="0 0 20 20"><path d="M6.3 2.841A1.5 1.5 0 004 4.11V15.89a1.5 1.5 0 002.3 1.269l9.344-5.89a1.5 1.5 0 000-2.538L6.3 2.84z"/></svg>
+            <span id="playPauseLabel">Run Simulation</span>
+          </button>
+        <div class="grid grid-cols-2 gap-2"><button id="stepBtn" class="px-3 py-1.5 rounded-lg bg-slate-100 dark:bg-labSub hover:bg-slate-200 dark:hover:bg-slate-800 border border-slate-200 dark:border-labBorder text-slate-700 dark:text-slate-200 font-medium flex items-center gap-1 transition cursor-pointer">
+            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7"/></svg>
+            <span>Step</span>
+          </button>
+            <button id="resetBtn" class="px-3 py-1.5 rounded-lg bg-slate-100 dark:bg-labSub hover:bg-slate-200 dark:hover:bg-slate-800 border border-slate-200 dark:border-labBorder text-slate-700 dark:text-slate-200 font-medium flex items-center gap-1 transition cursor-pointer">
+            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/></svg>
+            <span>Reset</span>
+          </button></div>
+        <div class="text-[10px] text-slate-400">Speed</div>
+        <div class="grid grid-cols-3 rounded-lg p-1 bg-slate-100 dark:bg-labSub border border-slate-200 dark:border-labBorder"><button onclick="setPlaybackRate(0.5)" id="rate-0.5" class="rate-btn px-2 py-1 rounded-md text-[10px] text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white cursor-pointer">0.5×</button>
+            <button onclick="setPlaybackRate(1)" id="rate-1" class="rate-btn px-2 py-1 rounded-md text-[10px] font-bold bg-white dark:bg-labCard text-emerald-600 dark:text-emerald-400 shadow-sm cursor-pointer">1×</button>
+            <button onclick="setPlaybackRate(2)" id="rate-2" class="rate-btn px-2 py-1 rounded-md text-[10px] text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white cursor-pointer">2×</button></div>
+      </div>
+      <div class="studio-card rounded-2xl bg-white dark:bg-labCard border border-slate-200/90 dark:border-labBorder p-4 space-y-3">
+        <h2 class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Run Configuration</h2>
+        <div class="text-[10px] text-slate-400">Dataset range</div>
+        <div class="grid grid-cols-2 rounded-lg p-1 bg-slate-100 dark:bg-labSub border border-slate-200 dark:border-labBorder"><button id="modeFullBtn" onclick="setCliMode('full')" class="px-2.5 py-1 rounded-md text-[11px] font-semibold bg-white dark:bg-labCard text-emerald-600 dark:text-emerald-400 shadow-sm cursor-pointer transition">
+              FULL: 100M–500M
+            </button>
+            <button id="modeQuickBtn" onclick="setCliMode('quick')" class="px-2.5 py-1 rounded-md text-[11px] font-medium text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200 cursor-pointer transition">
+              QUICK: 100K–10M
+            </button></div>
+        <label for="activeDatasetSelect" class="block text-[10px] text-slate-400">Target N</label>
+        <div class="rounded-lg p-1 bg-slate-100 dark:bg-labSub border border-slate-200 dark:border-labBorder"><select id="activeDatasetSelect" class="w-full bg-transparent font-semibold text-slate-900 dark:text-emerald-400 focus:outline-none cursor-pointer">
+              <!-- Populated dynamically -->
+            </select></div>
+        <div class="text-[10px] text-slate-400">Threads per block (--threads=)</div>
+        <div class="grid grid-cols-3 gap-1 rounded-lg p-1 bg-slate-100 dark:bg-labSub border border-slate-200 dark:border-labBorder"><button onclick="setCliThreads(128)" id="th-128" class="th-btn px-2 py-0.5 rounded text-[11px] text-slate-500 dark:text-slate-400 hover:text-white cursor-pointer">128</button>
+            <button onclick="setCliThreads(256)" id="th-256" class="th-btn px-2 py-0.5 rounded text-[11px] font-bold bg-emerald-500/20 text-emerald-600 dark:text-emerald-400 border border-emerald-500/30 cursor-pointer">256</button>
+            <button onclick="setCliThreads(512)" id="th-512" class="th-btn px-2 py-0.5 rounded text-[11px] text-slate-500 dark:text-slate-400 hover:text-white cursor-pointer">512</button></div>
+        <div class="text-[10px] text-slate-400">Run order</div>
+        <button id="orderToggleBtn" onclick="toggleCliOrder()" class="w-full justify-between px-2.5 py-1.5 rounded-lg bg-slate-100 dark:bg-labSub border border-slate-200 dark:border-labBorder text-slate-700 dark:text-slate-300 hover:border-emerald-500/40 flex items-center gap-1.5 cursor-pointer transition">
+            <span id="orderLabel" class="font-semibold text-slate-900 dark:text-white">Ascending</span>
+          </button>
+      </div>
+      <div class="studio-card rounded-2xl bg-white dark:bg-labCard border border-slate-200/90 dark:border-labBorder p-4 space-y-3">
+        <h2 class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Live Readouts</h2>
+        <div class="flex justify-between"><span>Interval</span><strong>[0.0, 2.0]</strong></div>
+        <div class="flex justify-between"><span>Step dx</span><strong id="stageDxReadout" class="text-emerald-600 dark:text-emerald-400">2.00e-8</strong></div>
+        <div class="flex justify-between"><span>Median speedup</span><strong id="stageLiveSpeedup" class="text-amber-500 font-bold">--×</strong></div>
+      </div>
+      <nav class="studio-card rounded-2xl bg-white dark:bg-labCard border border-slate-200/90 dark:border-labBorder p-4 space-y-3 !p-2 !space-y-0" aria-label="Sections">
+          <a href="#stage-execution" class="block px-2.5 py-2 rounded-lg text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-labSub">01 Execution Stage</a>
+          <a href="#stage-integrand" class="block px-2.5 py-2 rounded-lg text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-labSub">02 Integrand Canvas</a>
+          <a href="#stage-benchmarks" class="block px-2.5 py-2 rounded-lg text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-labSub">03 Benchmarks</a>
+      </nav>
+    </aside>
+    <div class="min-w-0 space-y-6">
+
+
+    <!-- ======================================================================= -->
+    <!-- SECTION 1: SIDE-BY-SIDE EXECUTION STAGE (THE RENDER MACHINE)            -->
+    <!-- ======================================================================= -->
+    <section id="stage-execution" class="scroll-mt-24 space-y-3">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <div class="flex items-center gap-2">
+          <span class="px-2 py-0.5 rounded bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 font-mono text-[11px] font-bold">STAGE 01</span>
+          <h2 class="font-display text-base sm:text-lg font-bold text-slate-900 dark:text-white">Side-by-Side Execution Stage (The Render Machine)</h2>
+        </div>
+
+      </div>
+
+      <div class="grid grid-cols-1 xl:grid-cols-2 gap-5">
+
+        <!-- LEFT PANEL: SEQUENTIAL CPU EXECUTION -->
+        <div class="studio-card rounded-2xl bg-white dark:bg-labCard border border-slate-200/90 dark:border-labBorder p-5 flex flex-col justify-between space-y-4">
+          <div class="flex items-start justify-between gap-3 border-b border-slate-100 dark:border-labBorder pb-3.5">
+            <div>
+              <div class="flex items-center gap-2">
+                <span class="w-2.5 h-2.5 rounded-full bg-sky-400"></span>
+                <h3 class="font-display font-bold text-sm sm:text-base text-slate-900 dark:text-white">Sequential CPU Execution</h3>
+                <span class="px-2 py-0.5 rounded text-[10px] font-mono bg-sky-500/10 text-sky-600 dark:text-cpuBlue border border-sky-500/20">1 Thread / O(N)</span>
+              </div>
+              <p class="text-xs font-mono text-slate-500 dark:text-slate-400 mt-1">hard_integration_sequential_ms.cpp — integrateSequential(n)</p>
+            </div>
+            <div class="text-right font-mono">
+              <div class="text-[10px] uppercase tracking-wider text-slate-400">Simulated Elapsed Time</div>
+              <div id="cpuClockDisplay" class="text-lg font-bold text-sky-600 dark:text-cpuBlue">0.00 ms</div>
+            </div>
+          </div>
+
+          <!-- Single-Core Linear Midpoint Pipeline -->
+          <div class="space-y-3">
+            <div class="flex items-center justify-between text-xs font-mono">
+              <span class="text-slate-500 dark:text-slate-400">Single-Core Loop Progress (<span id="cpuIterReadout" class="text-slate-900 dark:text-white font-semibold">i = 0</span>)</span>
+              <span id="cpuPctReadout" class="font-bold text-sky-600 dark:text-cpuBlue">0.0%</span>
+            </div>
+            <div class="w-full h-3 rounded-full bg-slate-100 dark:bg-labSub border border-slate-200 dark:border-labBorder overflow-hidden p-0.5">
+              <div id="cpuProgressBar" class="h-full rounded-full bg-gradient-to-r from-sky-500 to-cyan-400 transition-all duration-75" style="width: 0%"></div>
+            </div>
+
+            <!-- Current Midpoint & Integrand Evaluation Pill -->
+            <div class="grid grid-cols-2 gap-2.5 pt-1 text-xs font-mono">
+              <div class="p-2.5 rounded-xl bg-slate-50 dark:bg-labSub border border-slate-200/80 dark:border-labBorder">
+                <div class="text-[10px] text-slate-400 uppercase">Current Midpoint xᵢ</div>
+                <div id="cpuMidpointX" class="text-slate-900 dark:text-white font-semibold mt-0.5">0.00000000</div>
+              </div>
+              <div class="p-2.5 rounded-xl bg-slate-50 dark:bg-labSub border border-slate-200/80 dark:border-labBorder">
+                <div class="text-[10px] text-slate-400 uppercase">hardIntegrand(xᵢ)</div>
+                <div id="cpuMidpointFx" class="text-sky-600 dark:text-cpuBlue font-semibold mt-0.5">0.00000000</div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Live Kahan Compensated Summation Registers -->
+          <div class="rounded-xl bg-slate-50 dark:bg-labBg border border-slate-200 dark:border-labBorder p-3.5 space-y-2.5">
+            <div class="flex items-center justify-between">
+              <span class="text-[11px] font-mono font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">KahanSum Compensated Registers (FP64)</span>
+              <span class="text-[10px] font-mono text-slate-400">y = val - c; t = sum + y; c = (t - sum) - y</span>
+            </div>
+            <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs font-mono">
+              <div class="p-2 rounded-lg bg-white dark:bg-labCard border border-slate-200/80 dark:border-labBorder">
+                <div class="text-[10px] text-slate-400">sum</div>
+                <div id="kahanRegSum" class="font-bold text-emerald-600 dark:text-emerald-400 truncate mt-0.5">0.00000000</div>
+              </div>
+              <div class="p-2 rounded-lg bg-white dark:bg-labCard border border-slate-200/80 dark:border-labBorder">
+                <div class="text-[10px] text-slate-400">correction</div>
+                <div id="kahanRegCorr" class="font-semibold text-amber-600 dark:text-amber-400 truncate mt-0.5">0.00e+0</div>
+              </div>
+              <div class="p-2 rounded-lg bg-white dark:bg-labCard border border-slate-200/80 dark:border-labBorder">
+                <div class="text-[10px] text-slate-400">y (compensated)</div>
+                <div id="kahanRegY" class="text-slate-800 dark:text-slate-200 truncate mt-0.5">0.00000000</div>
+              </div>
+              <div class="p-2 rounded-lg bg-white dark:bg-labCard border border-slate-200/80 dark:border-labBorder">
+                <div class="text-[10px] text-slate-400">t (next sum)</div>
+                <div id="kahanRegT" class="text-slate-800 dark:text-slate-200 truncate mt-0.5">0.00000000</div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- RIGHT PANEL: CUDA GPU EXECUTION -->
+        <div class="studio-card rounded-2xl bg-white dark:bg-labCard border border-slate-200/90 dark:border-labBorder p-5 flex flex-col justify-between space-y-4">
+          <div class="flex items-start justify-between gap-3 border-b border-slate-100 dark:border-labBorder pb-3.5">
+            <div>
+              <div class="flex items-center gap-2">
+                <span class="w-2.5 h-2.5 rounded-full bg-emerald-400 animate-pulse"></span>
+                <h3 class="font-display font-bold text-sm sm:text-base text-slate-900 dark:text-white">CUDA GPU Execution</h3>
+                <span id="gpuArchBadge" class="px-2 py-0.5 rounded text-[10px] font-mono bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20">RTX 5060 Laptop GPU • 416 Blocks</span>
+              </div>
+              <p class="text-xs font-mono text-slate-500 dark:text-slate-400 mt-1">hard_integration_cuda_ms.cu — midpointKernel&lt;&lt;&lt;blocks, threads&gt;&gt;&gt;</p>
+            </div>
+            <div class="text-right font-mono">
+              <div class="text-[10px] uppercase tracking-wider text-slate-400">Simulated End-to-End Time</div>
+              <div id="gpuClockDisplay" class="text-lg font-bold text-emerald-600 dark:text-emerald-400">0.00 ms</div>
+            </div>
+          </div>
+
+          <!-- TDR-Safe Chunk Scheduler + SM Block Grid -->
+          <div class="space-y-3">
+            <div class="flex flex-wrap items-center justify-between gap-2 text-xs font-mono">
+              <span class="text-slate-500 dark:text-slate-400">
+                Chunk Launch (<span class="text-slate-800 dark:text-slate-200 font-semibold">MAX_RECTS = 2,000,000</span>):
+                <strong id="gpuChunkReadout" class="text-emerald-600 dark:text-emerald-400">0 / 50</strong>
+              </span>
+              <span id="gpuThreadCountReadout" class="text-slate-600 dark:text-slate-300">106,496 logical threads</span>
+            </div>
+
+            <!-- Interactive Streaming Multiprocessor (SM) Grid -->
+            <div class="p-2.5 rounded-xl bg-slate-50 dark:bg-labSub border border-slate-200/80 dark:border-labBorder">
+              <div class="flex items-center justify-between text-[10px] font-mono text-slate-400 mb-1.5">
+                <span id="smGridTitle">Streaming Multiprocessors (26 SMs × 16 = 416 launch blocks)</span>
+                <span id="gpuPctReadout" class="text-emerald-500 font-bold">0%</span>
+              </div>
+              <div id="smBlockGrid" class="grid grid-cols-[repeat(13,minmax(0,1fr))] sm:grid-cols-[repeat(26,minmax(0,1fr))] gap-1">
+                <!-- Populated by JS -->
+              </div>
+            </div>
+          </div>
+
+          <!-- Shared-Memory Tree Reduction + D2H Copy Pipeline -->
+          <div class="rounded-xl bg-slate-50 dark:bg-labBg border border-slate-200 dark:border-labBorder p-3.5 space-y-2.5">
+            <div class="flex flex-wrap items-center justify-between gap-2 text-[11px] font-mono">
+              <span class="font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">Shared-Memory Tree Reduction &amp; D2H Transfer</span>
+              <span id="reductionStrideBadge" class="px-2 py-0.5 rounded bg-teal-500/15 text-teal-600 dark:text-teal-300 border border-teal-500/25">offset = 128 → 1</span>
+            </div>
+
+            <!-- Tree Reduction Stage Pills -->
+            <div id="treeReductionSteps" class="flex items-center gap-1 overflow-x-auto pb-1 text-[10px] font-mono">
+              <!-- Populated dynamically based on threads/block -->
+            </div>
+
+            <!-- Pipeline Stages Status -->
+            <div class="grid grid-cols-3 gap-2 pt-1 text-[11px] font-mono">
+              <div id="pipeStageKernel" class="p-2 rounded-lg bg-white dark:bg-labCard border border-slate-200/80 dark:border-labBorder">
+                <div class="text-[10px] text-slate-400">1. Kernel FP64</div>
+                <div id="gpuKernelTimeVal" class="font-bold text-emerald-600 dark:text-emerald-400 mt-0.5">0.00 ms</div>
+              </div>
+              <div id="pipeStageMemcpy" class="p-2 rounded-lg bg-white dark:bg-labCard border border-slate-200/80 dark:border-labBorder">
+                <div class="text-[10px] text-slate-400">2. cudaMemcpy D2H</div>
+                <div id="gpuMemcpyBytesVal" class="font-semibold text-amber-600 dark:text-amber-400 mt-0.5">3.25 KiB/chunk</div>
+              </div>
+              <div id="pipeStageHostKahan" class="p-2 rounded-lg bg-white dark:bg-labCard border border-slate-200/80 dark:border-labBorder">
+                <div class="text-[10px] text-slate-400">3. Host KahanSum</div>
+                <div id="gpuHostBlocksVal" class="font-semibold text-teal-600 dark:text-teal-300 mt-0.5">416 block sums</div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+      </div>
+    </section>
+
+    <!-- ======================================================================= -->
+    <!-- SECTION 2: MATHEMATICAL INTEGRAND & MIDPOINT APPROXIMATION CANVAS       -->
+    <!-- ======================================================================= -->
+    <section id="stage-integrand" class="scroll-mt-24 studio-card rounded-2xl bg-white dark:bg-labCard border border-slate-200/90 dark:border-labBorder p-5 space-y-4">
+      <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4 border-b border-slate-100 dark:border-labBorder pb-4">
+        <div>
+          <div class="flex items-center gap-2">
+            <span class="px-2 py-0.5 rounded bg-teal-500/15 text-teal-600 dark:text-teal-400 font-mono text-[11px] font-bold">STAGE 02</span>
+            <h2 class="font-display text-base sm:text-lg font-bold text-slate-900 dark:text-white">Mathematical Integrand &amp; Midpoint Approximation Canvas</h2>
+          </div>
+          <p class="text-xs text-slate-500 dark:text-slate-400 mt-1">
+            Exact FP64 plot of <code class="font-mono text-slate-800 dark:text-slate-200">hardIntegrand(x) = oscillating + narrowPeak + smooth</code> over <code class="font-mono">x ∈ [0, 2]</code> with live Midpoint Riemann rectangle sweep.
+          </p>
+        </div>
+
+        <!-- Zoom Presets & Visual Rects Slider -->
+        <div class="flex flex-wrap items-center gap-2 text-xs font-mono">
+          <span class="text-slate-400">Zoom:</span>
+          <button onclick="setZoomPreset('full')" id="zoom-full" class="zoom-btn px-2.5 py-1.5 rounded-lg bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border border-emerald-500/30 font-semibold cursor-pointer">Full [0, 2]</button>
+          <button onclick="setZoomPreset('peak')" id="zoom-peak" class="zoom-btn px-2.5 py-1.5 rounded-lg bg-slate-100 dark:bg-labSub text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-labBorder hover:border-emerald-500/40 cursor-pointer">Gaussian Peak [1.1, 1.4]</button>
+          <button onclick="setZoomPreset('chirp')" id="zoom-chirp" class="zoom-btn px-2.5 py-1.5 rounded-lg bg-slate-100 dark:bg-labSub text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-labBorder hover:border-emerald-500/40 cursor-pointer">High-Freq Chirp [1.5, 2.0]</button>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+        <!-- High-DPI Canvas Container -->
+        <div class="lg:col-span-8 flex flex-col space-y-3">
+          <div id="integrandCanvasWrap" class="relative h-[340px] sm:h-[380px] rounded-xl overflow-hidden border border-slate-200 dark:border-labBorder bg-slate-50 dark:bg-[#060910]">
+            <canvas id="integrandCanvas" class="w-full h-full block cursor-crosshair"></canvas>
+
+            <!-- Top-Left Hover Probe -->
+            <div class="pointer-events-none absolute top-3 left-3 px-3 py-2 rounded-lg bg-white/90 dark:bg-labCard/90 border border-slate-200 dark:border-labBorder text-[11px] font-mono backdrop-blur-sm shadow-sm">
+              <div id="probeCoords" class="font-semibold text-slate-900 dark:text-white">x = 1.250000 | f(x) = --</div>
+              <div id="probeBreakdown" class="text-[10px] text-slate-500 dark:text-slate-400 mt-0.5">osc: -- | peak: -- | smooth: --</div>
+            </div>
+
+            <!-- Top-Right Curve Legend -->
+            <div class="pointer-events-none absolute top-3 right-3 px-3 py-2 rounded-lg bg-white/90 dark:bg-labCard/90 border border-slate-200 dark:border-labBorder text-[11px] font-mono backdrop-blur-sm space-y-1">
+              <div class="flex items-center gap-2"><span class="w-3 h-0.5 bg-sky-400 inline-block"></span><span>f(x) Total Integrand</span></div>
+              <div class="flex items-center gap-2"><span class="w-3 h-0.5 bg-amber-400 inline-block"></span><span>Gaussian Peak (x=1.25)</span></div>
+              <div class="flex items-center gap-2"><span class="w-3 h-0.5 bg-purple-400 inline-block"></span><span>Smooth Term</span></div>
+              <div class="flex items-center gap-2"><span class="w-3 h-2.5 bg-emerald-500/25 border border-emerald-500 inline-block"></span><span>Midpoint Rectangles</span></div>
+            </div>
+          </div>
+
+          <!-- Component Layer Toggles & Visual Subdivision Slider -->
+          <div class="flex flex-wrap items-center justify-between gap-3 px-3 py-2.5 rounded-xl bg-slate-50 dark:bg-labSub border border-slate-200 dark:border-labBorder text-xs font-mono">
+            <div class="flex flex-wrap items-center gap-4">
+              <label class="flex items-center gap-1.5 cursor-pointer">
+                <input type="checkbox" id="showRectsCheck" checked class="accent-emerald-500 rounded cursor-pointer" />
+                <span>Midpoint Rectangles</span>
+              </label>
+              <label class="flex items-center gap-1.5 cursor-pointer">
+                <input type="checkbox" id="showComponentsCheck" checked class="accent-amber-500 rounded cursor-pointer" />
+                <span>Decompose Peak &amp; Smooth</span>
+              </label>
+            </div>
+            <div class="flex items-center gap-2">
+              <span class="text-slate-400">Preview Rects:</span>
+              <input type="range" id="previewRectsSlider" min="20" max="600" step="10" value="140" class="w-28 sm:w-36 accent-emerald-500 cursor-pointer" />
+              <span id="previewRectsVal" class="font-bold text-emerald-600 dark:text-emerald-400 w-10 text-right">140</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Right Side: Exact FP64 Accuracy & Area Verification Card -->
+        <div class="lg:col-span-4 rounded-xl bg-slate-50 dark:bg-labSub border border-slate-200 dark:border-labBorder p-4 flex flex-col justify-between space-y-4">
+          <div class="space-y-3">
+            <div class="flex items-center justify-between border-b border-slate-200 dark:border-labBorder pb-2.5">
+              <span class="text-xs font-mono font-bold uppercase tracking-wider text-slate-600 dark:text-slate-300">Analytical &amp; Numerical Check</span>
+              <span id="accuracyBadge" class="px-2.5 py-0.5 rounded-md text-xs font-mono font-bold bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border border-emerald-500/30">
+                PASS (≤ 1e-6)
+              </span>
+            </div>
+
+            <div class="space-y-2.5 font-mono text-xs">
+              <div class="p-2.5 rounded-lg bg-white dark:bg-labCard border border-slate-200/80 dark:border-labBorder">
+                <div class="text-[10px] text-slate-400 uppercase">Preview Area (Midpoint Kahan)</div>
+                <div id="readoutEstimatedArea" class="text-sm font-bold text-slate-900 dark:text-white mt-0.5">--</div>
+              </div>
+
+              <div class="p-2.5 rounded-lg bg-white dark:bg-labCard border border-slate-200/80 dark:border-labBorder">
+                <div class="text-[10px] text-slate-400 uppercase">Exact Area F(2) - F(0)</div>
+                <div id="readoutExactArea" class="text-sm font-bold text-emerald-600 dark:text-emerald-400 mt-0.5">--</div>
+              </div>
+
+              <div class="p-2.5 rounded-lg bg-white dark:bg-labCard border border-slate-200/80 dark:border-labBorder">
+                <div class="text-[10px] text-slate-400 uppercase">Absolute Error |Est - Exact|</div>
+                <div id="readoutAbsError" class="text-sm font-bold text-amber-600 dark:text-amber-400 mt-0.5">--</div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Analytical Formula Reference -->
+          <div class="p-3 rounded-lg bg-white dark:bg-labBg border border-slate-200 dark:border-labBorder text-[11px] font-mono text-slate-500 dark:text-slate-400 space-y-1">
+            <div class="font-semibold text-slate-700 dark:text-slate-300">Antiderivative F(x):</div>
+            <div class="leading-relaxed">
+              e⁻ˣ√(1+x)·ln(1+x²)·sin(60x²+12sin 5x)<br/>
+              + e⁻²⁵⁰⁽ˣ⁻¹·²⁵⁾²·atan(5x)·cos(30x)<br/>
+              + 0.4(1+x)¹·⁵·ln(1+x)
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ======================================================================= -->
+    <!-- SECTION 3: BENCHMARK COMPARISON TABLE & SCALING CHARTS                  -->
+    <!-- ======================================================================= -->
+    <section id="stage-benchmarks" class="scroll-mt-24 studio-card rounded-2xl bg-white dark:bg-labCard border border-slate-200/90 dark:border-labBorder p-5 space-y-5">
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-slate-100 dark:border-labBorder pb-4">
+        <div>
+          <div class="flex items-center gap-2">
+            <span class="px-2 py-0.5 rounded bg-amber-500/15 text-amber-600 dark:text-amber-400 font-mono text-[11px] font-bold">STAGE 03</span>
+            <h2 class="font-display text-base sm:text-lg font-bold text-slate-900 dark:text-white">Benchmark Comparison Table &amp; Scaling Charts</h2>
+          </div>
+          <p class="text-xs text-slate-500 dark:text-slate-400 mt-1">
+            Full results use five recorded runs per workload from the assignment. Quick mode uses separate validation runs. Built-in timings use 256 threads per block. The playback controls illustrate execution.
+          </p>
+        </div>
+
+        <div class="flex items-center gap-2 text-xs font-mono">
+          <span id="benchmarkSourceTag" class="px-2.5 py-1 rounded-md bg-slate-100 dark:bg-labSub text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-labBorder">
+            Recorded full benchmark
+          </span>
+          <select id="statSelector" class="px-2.5 py-1 rounded-md bg-slate-100 dark:bg-labSub border border-slate-200 dark:border-labBorder text-slate-800 dark:text-slate-200 focus:outline-none cursor-pointer">
+            <option value="median" selected>Metric: Median (ms)</option>
+            <option value="mean">Metric: Average (ms)</option>
+            <option value="fastest">Metric: Fastest (ms)</option>
+          </select>
+        </div>
+      </div>
+
+      <!-- Interactive Comparison Charts -->
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-5">
+        <!-- Chart A: Execution Time (Sequential vs CUDA E2E vs CUDA Kernel) -->
+        <div class="rounded-xl bg-slate-50 dark:bg-labSub border border-slate-200 dark:border-labBorder p-4">
+          <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+            <h3 class="text-xs font-mono font-bold uppercase tracking-wider text-slate-700 dark:text-slate-300">Execution Time by Dataset N (ms)</h3>
+            <div class="flex items-center gap-3 text-[11px] font-mono">
+              <span class="flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-sm bg-sky-400"></span>Seq</span>
+              <span class="flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-sm bg-emerald-500"></span>CUDA E2E</span>
+              <span class="flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-sm bg-teal-300"></span>Kernel</span>
+            </div>
+          </div>
+          <div class="h-64 w-full relative">
+            <canvas id="latencyBarChart" class="w-full h-full block"></canvas>
+          </div>
+        </div>
+
+        <!-- Chart B: Speedup Factor Scaling (Nx) -->
+        <div class="rounded-xl bg-slate-50 dark:bg-labSub border border-slate-200 dark:border-labBorder p-4">
+          <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+            <h3 class="text-xs font-mono font-bold uppercase tracking-wider text-slate-700 dark:text-slate-300">CUDA Speedup Factor Scaling (Seq / CUDA E2E)</h3>
+            <div class="text-[11px] font-mono text-emerald-600 dark:text-emerald-400 font-bold" id="peakSpeedupLabel">
+              Peak: --×
+            </div>
+          </div>
+          <div class="h-64 w-full relative">
+            <canvas id="speedupLineChart" class="w-full h-full block"></canvas>
+          </div>
+        </div>
+      </div>
+
+      <!-- Comparison Table -->
+      <div class="overflow-x-auto rounded-xl border border-slate-200 dark:border-labBorder">
+        <table class="w-full text-left border-collapse text-xs font-mono">
+          <thead>
+            <tr class="bg-slate-100 dark:bg-labSub text-slate-600 dark:text-slate-300 border-b border-slate-200 dark:border-labBorder">
+              <th class="py-3 px-4">Dataset Size (N)</th>
+              <th class="py-3 px-4 text-sky-600 dark:text-cpuBlue">Sequential (ms)</th>
+              <th class="py-3 px-4 text-emerald-600 dark:text-emerald-400">CUDA End-to-End (ms)</th>
+              <th class="py-3 px-4 text-teal-600 dark:text-teal-300">Median CUDA Kernel (ms)</th>
+              <th class="py-3 px-4 text-amber-600 dark:text-amber-400">Speedup Factor</th>
+              <th class="py-3 px-4">Max Error</th>
+              <th class="py-3 px-4">Accuracy Check</th>
+            </tr>
+          </thead>
+          <tbody id="comparisonTableBody" class="divide-y divide-slate-200/70 dark:divide-labBorder bg-white dark:bg-labCard">
+            <!-- Populated by JS -->
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    </div>
+  </main>
+
+  <!-- ========================================================================= -->
+  <!-- CONSOLE OUTPUT LOG IMPORTER MODAL                                         -->
+  <!-- ========================================================================= -->
+  <div id="logImporterModal" class="fixed inset-0 z-50 hidden bg-slate-950/75 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white dark:bg-labCard border border-slate-200 dark:border-labBorder rounded-2xl max-w-5xl w-full p-5 sm:p-6 shadow-2xl space-y-4 max-h-[92vh] overflow-y-auto">
+      <div class="flex items-start justify-between gap-4 border-b border-slate-200 dark:border-labBorder pb-3.5">
+        <div>
+          <h3 class="font-display text-lg font-bold text-slate-900 dark:text-white">Paste Real Console Output Logs</h3>
+          <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+            Paste the complete stdout from <code class="font-mono text-sky-600 dark:text-cpuBlue">SequentialHard.exe</code> and <code class="font-mono text-emerald-600 dark:text-emerald-400">CudaHard.exe</code>. All <code class="font-mono">Testing N = ...</code> blocks, 5 runs, medians, kernel times, and accuracy checks will be extracted automatically.
+          </p>
+        </div>
+        <button id="closeModalXBtn" class="p-1.5 rounded-lg bg-slate-100 dark:bg-labSub hover:bg-slate-200 dark:hover:bg-slate-800 text-slate-500 dark:text-slate-300 cursor-pointer">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
+        </button>
+      </div>
+
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+        <div>
+          <div class="flex items-center justify-between mb-1.5">
+            <label class="text-xs font-mono font-bold text-sky-600 dark:text-cpuBlue">1. SequentialHard.exe stdout</label>
+            <span class="text-[10px] font-mono text-slate-400">hard_integration_sequential_ms.cpp</span>
+          </div>
+          <textarea id="seqStdoutArea" rows="12" placeholder="Paste SequentialHard.exe console output here..." class="w-full rounded-xl bg-slate-50 dark:bg-labBg border border-slate-200 dark:border-labBorder p-3 text-xs font-mono text-slate-800 dark:text-slate-200 focus:outline-none focus:border-sky-500"></textarea>
+        </div>
+
+        <div>
+          <div class="flex items-center justify-between mb-1.5">
+            <label class="text-xs font-mono font-bold text-emerald-600 dark:text-emerald-400">2. CudaHard.exe stdout</label>
+            <span class="text-[10px] font-mono text-slate-400">hard_integration_cuda_ms.cu</span>
+          </div>
+          <textarea id="cudaStdoutArea" rows="12" placeholder="Paste CudaHard.exe console output here..." class="w-full rounded-xl bg-slate-50 dark:bg-labBg border border-slate-200 dark:border-labBorder p-3 text-xs font-mono text-slate-800 dark:text-slate-200 focus:outline-none focus:border-emerald-500"></textarea>
+        </div>
+      </div>
+
+      <div class="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-slate-200 dark:border-labBorder">
+        <button onclick="fillSampleLogs()" class="px-3 py-2 rounded-xl bg-slate-100 dark:bg-labSub hover:bg-slate-200 dark:hover:bg-slate-800 text-xs font-mono text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-labBorder cursor-pointer">
+          Insert Sample RTX 5060 Logs
+        </button>
+        <div class="flex items-center gap-2">
+          <button id="cancelModalBtn" class="px-4 py-2 rounded-xl bg-slate-100 dark:bg-labSub hover:bg-slate-200 dark:hover:bg-slate-800 text-xs font-semibold text-slate-700 dark:text-slate-300 cursor-pointer">
+            Cancel
+          </button>
+          <button id="parseAndRenderBtn" class="px-5 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-xs font-bold shadow-md shadow-emerald-500/20 cursor-pointer">
+            Parse &amp; Render Benchmarks
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // =========================================================================
+    // 1. EXACT FP64 MATHEMATICAL MODEL (Matches C++ & CUDA Source Identically)
+    // =========================================================================
+    const LOWER = 0.0;
+    const UPPER = 2.0;
+    const ACCURACY_TOLERANCE = 1e-6;
+    const MAX_RECTS_PER_LAUNCH = 2000000;
+    const BLOCKS_PER_SM = 16;
+
+    function hardIntegrandParts(x) {
+      const q = 1.0 + x;
+      const logTerm = Math.log1p(x * x);
+      const phase = 60.0 * x * x + 12.0 * Math.sin(5.0 * x);
+      const phaseDerivative = 120.0 * x + 60.0 * Math.cos(5.0 * x);
+      const amplitude = Math.exp(-x) * Math.sqrt(q);
+
+      const oscillating = amplitude * (
+        ((0.5 / q - 1.0) * logTerm + (2.0 * x) / (1.0 + x * x)) * Math.sin(phase)
+        + logTerm * phaseDerivative * Math.cos(phase)
+      );
+
+      const d = x - 1.25;
+      const gaussian = Math.exp(-250.0 * d * d);
+      const a = Math.atan(5.0 * x);
+      const narrowPeak = gaussian * (
+        (5.0 / (1.0 + 25.0 * x * x) - 500.0 * d * a) * Math.cos(30.0 * x)
+        - 30.0 * a * Math.sin(30.0 * x)
+      );
+
+      const smooth = 0.4 * Math.sqrt(q) * (1.0 + 1.5 * Math.log1p(x));
+      return {
+        oscillating,
+        narrowPeak,
+        smooth,
+        total: oscillating + narrowPeak + smooth
+      };
+    }
+
+    function hardIntegrand(x) {
+      return hardIntegrandParts(x).total;
+    }
+
+    function antiderivative(x) {
+      const q = 1.0 + x;
+      const d = x - 1.25;
+      return Math.exp(-x) * Math.sqrt(q) * Math.log1p(x * x)
+              * Math.sin(60.0 * x * x + 12.0 * Math.sin(5.0 * x))
+          + Math.exp(-250.0 * d * d) * Math.atan(5.0 * x) * Math.cos(30.0 * x)
+          + 0.4 * q * Math.sqrt(q) * Math.log1p(x);
+    }
+
+    const EXACT_AREA = antiderivative(UPPER) - antiderivative(LOWER);
+
+    // =========================================================================
+    // 2. APPLICATION STATE & BASELINE BENCHMARK DATA
+    // =========================================================================
+    const BASELINE_FULL = [
+      {"n": 100000000, "seq": {"mean": 8736.3208, "median": 8751.5762, "fastest": 8640.8186, "error": 1.914e-13, "pass": true}, "cuda": {"mean": 245.5218, "median": 243.5095, "fastest": 243.1758, "kernelMedian": 237.7779, "error": 1.9096e-13, "pass": true}},
+      {"n": 200000000, "seq": {"mean": 17376.5452, "median": 17438.1013, "fastest": 16920.7817, "error": 4.9738e-14, "pass": true}, "cuda": {"mean": 499.0729, "median": 499.7122, "fastest": 490.9194, "kernelMedian": 490.0964, "error": 4.885e-14, "pass": true}},
+      {"n": 300000000, "seq": {"mean": 26069.9846, "median": 25989.4243, "fastest": 25755.1029, "error": 2.3093e-14, "pass": true}, "cuda": {"mean": 768.2402, "median": 767.2136, "fastest": 764.443, "kernelMedian": 749.9356, "error": 2.3093e-14, "pass": true}},
+      {"n": 400000000, "seq": {"mean": 35933.0126, "median": 34500.9504, "fastest": 34482.4738, "error": 1.4211e-14, "pass": true}, "cuda": {"mean": 1133.7995, "median": 1076.7635, "fastest": 1011.1207, "kernelMedian": 988.4984, "error": 1.3767e-14, "pass": true}},
+      {"n": 500000000, "seq": {"mean": 60826.3121, "median": 43708.7421, "fastest": 43290.2268, "error": 1.3323e-14, "pass": true}, "cuda": {"mean": 1285.7021, "median": 1278.6522, "fastest": 1220.04, "kernelMedian": 1199.6397, "error": 1.2879e-14, "pass": true}}
+    ];
+
+    const BASELINE_QUICK = [
+      {"n": 100000, "seq": {"mean": 7.30304, "median": 7.2565, "fastest": 7.2411, "error": 1.890321219555e-07, "area": 2.599628746638, "pass": true}, "cuda": {"mean": 0.29062, "median": 0.2801, "fastest": 0.2783, "error": 1.890321210674e-07, "area": 2.599628746638, "kernelMedian": 0.263136, "pass": true}},
+      {"n": 1000000, "seq": {"mean": 73.20834, "median": 73.1218, "fastest": 72.8801, "error": 1.890317236075e-09, "area": 2.599628559496, "pass": true}, "cuda": {"mean": 2.49274, "median": 2.4165, "fastest": 2.403, "error": 1.890316791986e-09, "area": 2.599628559496, "kernelMedian": 2.383136, "pass": true}},
+      {"n": 10000000, "seq": {"mean": 1019.9622, "median": 736.7532, "fastest": 732.5231, "error": 1.889999268201e-11, "area": 2.599628557625, "pass": true}, "cuda": {"mean": 25.17086, "median": 24.8953, "fastest": 24.6136, "error": 1.889999268201e-11, "area": 2.599628557625, "kernelMedian": 24.48912, "pass": true}}
+    ];
+
+    let appState = {
+      cliMode: 'full',          // 'full' | 'quick'
+      reverseOrder: false,
+      threadsPerBlock: 256,
+      gpuName: 'NVIDIA GeForce RTX 5060 Laptop GPU',
+      smCount: 26,
+      customImported: false,
+      benchmarks: JSON.parse(JSON.stringify(BASELINE_FULL)),
+      activeN: 100000000,
+      zoomRange: { xMin: 0.0, xMax: 2.0 },
+      hoverX: 1.25,
+      // Playback simulation state
+      isPlaying: false,
+      playbackRate: 1,
+      progress: 0.0,            // 0.0 -> 1.0
+      animFrameId: null,
+      lastTickTime: null
+    };
+
+    function setPlaybackRate(rate) {
+      appState.playbackRate = rate;
+      document.querySelectorAll('.rate-btn').forEach(btn => {
+        btn.className = 'rate-btn px-2 py-1 rounded-md text-[10px] text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white cursor-pointer';
+      });
+      const active = document.getElementById(`rate-${rate}`);
+      if (active) {
+        active.className = 'rate-btn px-2 py-1 rounded-md text-[10px] font-bold bg-white dark:bg-labCard text-emerald-600 dark:text-emerald-400 shadow-sm cursor-pointer';
+      }
+    }
+
+    function formatShortN(n) {
+      if (n >= 1e9) return (n / 1e9).toFixed(1).replace(/\.0$/, '') + 'B';
+      if (n >= 1e6) return (n / 1e6).toFixed(1).replace(/\.0$/, '') + 'M';
+      if (n >= 1e3) return (n / 1e3).toFixed(1).replace(/\.0$/, '') + 'K';
+      return String(n);
+    }
+
+    // =========================================================================
+    // 3. CLI CONTROLS & PLAYBACK TRANSPORT (RUN / STEP / RESET)
+    // =========================================================================
+    function setCliMode(mode) {
+      appState.cliMode = mode;
+      const fullBtn = document.getElementById('modeFullBtn');
+      const quickBtn = document.getElementById('modeQuickBtn');
+      const activeCls = 'px-2.5 py-1 rounded-md text-[11px] font-semibold bg-white dark:bg-labCard text-emerald-600 dark:text-emerald-400 shadow-sm cursor-pointer transition';
+      const inactiveCls = 'px-2.5 py-1 rounded-md text-[11px] font-medium text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200 cursor-pointer transition';
+
+      fullBtn.className = mode === 'full' ? activeCls : inactiveCls;
+      quickBtn.className = mode === 'quick' ? activeCls : inactiveCls;
+
+      if (!appState.customImported) {
+        const src = mode === 'full' ? BASELINE_FULL : BASELINE_QUICK;
+        document.getElementById('benchmarkSourceTag').textContent = mode === 'full'
+          ? 'Recorded full benchmark'
+          : 'Recorded quick validation';
+        appState.benchmarks = JSON.parse(JSON.stringify(src));
+        if (appState.reverseOrder) appState.benchmarks.reverse();
+      }
+      populateDatasetDropdown();
+      resetSimulation();
+      renderBenchmarks();
+    }
+
+    function toggleCliOrder() {
+      appState.reverseOrder = !appState.reverseOrder;
+      document.getElementById('orderLabel').textContent = appState.reverseOrder ? 'Descending (--reverse)' : 'Ascending';
+      appState.benchmarks.reverse();
+      populateDatasetDropdown();
+      resetSimulation();
+      renderBenchmarks();
+    }
+
+    function setCliThreads(threads) {
+      appState.threadsPerBlock = threads;
+      document.querySelectorAll('.th-btn').forEach(btn => {
+        btn.className = 'th-btn px-2 py-0.5 rounded text-[11px] text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white cursor-pointer';
+      });
+      const activeBtn = document.getElementById(`th-${threads}`);
+      if (activeBtn) {
+        activeBtn.className = 'th-btn px-2 py-0.5 rounded text-[11px] font-bold bg-emerald-500/20 text-emerald-600 dark:text-emerald-400 border border-emerald-500/30 cursor-pointer';
+      }
+      document.getElementById('headerCudaPill').textContent = `CudaHard.exe --threads=${threads}`;
+      updateCudaArchitectureUI();
+    }
+
+    function populateDatasetDropdown() {
+      const sel = document.getElementById('activeDatasetSelect');
+      sel.innerHTML = '';
+      appState.benchmarks.forEach(item => {
+        const opt = document.createElement('option');
+        opt.value = item.n;
+        opt.textContent = `${item.n.toLocaleString()} (${formatShortN(item.n)})`;
+        sel.appendChild(opt);
+      });
+      if (appState.benchmarks.length > 0) {
+        appState.activeN = appState.benchmarks[0].n;
+        sel.value = appState.activeN;
+      }
+    }
+
+    function togglePlayPause() {
+      if (appState.isPlaying) {
+        pauseSimulation();
+      } else {
+        if (appState.progress >= 1.0) appState.progress = 0.0;
+        appState.isPlaying = true;
+        appState.lastTickTime = performance.now();
+        document.getElementById('playPauseLabel').textContent = 'Pause';
+        appState.animFrameId = requestAnimationFrame(simulationLoop);
+      }
+    }
+
+    function pauseSimulation() {
+      appState.isPlaying = false;
+      if (appState.animFrameId) cancelAnimationFrame(appState.animFrameId);
+      document.getElementById('playPauseLabel').textContent = 'Run Simulation';
+    }
+
+    function stepSimulation() {
+      pauseSimulation();
+      if (appState.progress >= 1.0) appState.progress = 0.0;
+      appState.progress = Math.min(1.0, appState.progress + 0.05);
+      updateStageTelemetry();
+      drawIntegrandCanvas();
+    }
+
+    function resetSimulation() {
+      pauseSimulation();
+      appState.progress = 0.0;
+      updateStageTelemetry();
+      drawIntegrandCanvas();
+    }
+
+    function simulationLoop(now) {
+      if (!appState.isPlaying) return;
+      const dt = (now - appState.lastTickTime) / 1000;
+      appState.lastTickTime = now;
+
+      // Complete full sweep at 1x in ~4.5 seconds, scaled by playbackRate
+      appState.progress = Math.min(1.0, appState.progress + dt * 0.22 * appState.playbackRate);
+      updateStageTelemetry();
+      drawIntegrandCanvas();
+
+      if (appState.progress < 1.0) {
+        appState.animFrameId = requestAnimationFrame(simulationLoop);
+      } else {
+        pauseSimulation();
+      }
+    }
+
+    // =========================================================================
+    // 4. STAGE 01 TELEMETRY & CUDA ARCHITECTURE VISUALIZER
+    // =========================================================================
+    function updateCudaArchitectureUI() {
+      const blocks = appState.smCount * BLOCKS_PER_SM;
+      const threads = appState.threadsPerBlock;
+      const logicalThreads = blocks * threads;
+
+      document.getElementById('gpuArchBadge').textContent = `${appState.gpuName.replace('NVIDIA GeForce ', '')} • ${blocks} Blocks`;
+      document.getElementById('gpuThreadCountReadout').textContent = `${logicalThreads.toLocaleString()} logical threads`;
+      document.getElementById('smGridTitle').textContent = `Streaming Multiprocessors (${appState.smCount} SMs × ${BLOCKS_PER_SM} = ${blocks} launch blocks)`;
+      document.getElementById('gpuMemcpyBytesVal').textContent = `${((blocks * 8) / 1024).toFixed(2)} KiB/chunk`;
+      document.getElementById('gpuHostBlocksVal').textContent = `${blocks} block sums`;
+
+      // Render Shared-Memory Reduction Tree Pills (offset = threads/2 down to 1)
+      document.getElementById('reductionStrideBadge').textContent = 'offset = ' + (threads / 2) + ' → 1';
+      const treeWrap = document.getElementById('treeReductionSteps');
+      treeWrap.innerHTML = '';
+      let offset = threads / 2;
+      const steps = [];
+      while (offset >= 1) {
+        steps.push(offset);
+        offset >>= 1;
+      }
+      steps.forEach((off, idx) => {
+        const pill = document.createElement('span');
+        pill.className = 'tree-step-pill px-2 py-0.5 rounded bg-white dark:bg-labCard border border-slate-200 dark:border-labBorder text-slate-600 dark:text-slate-300 shrink-0';
+        pill.dataset.stepIdx = idx;
+        pill.textContent = `s=${off}`;
+        treeWrap.appendChild(pill);
+        if (idx < steps.length - 1) {
+          const arr = document.createElement('span');
+          arr.className = 'text-slate-400';
+          arr.textContent = '→';
+          treeWrap.appendChild(arr);
+        }
+      });
+
+      renderSmCells(0);
+    }
+
+    function renderSmCells(activeRatio) {
+      const grid = document.getElementById('smBlockGrid');
+      const smCount = appState.smCount;
+      if (grid.children.length !== smCount) {
+        grid.innerHTML = '';
+        for (let i = 0; i < smCount; i++) {
+          const cell = document.createElement('div');
+          cell.className = 'h-4 rounded-sm flex items-center justify-center text-[8px] font-mono transition-colors duration-75';
+          cell.textContent = i;
+          grid.appendChild(cell);
+        }
+      }
+
+      const activeLimit = Math.round(smCount * activeRatio);
+      Array.from(grid.children).forEach((cell, idx) => {
+        if (idx < activeLimit) {
+          cell.className = 'h-4 rounded-sm flex items-center justify-center text-[8px] font-mono bg-emerald-500 text-slate-950 font-bold shadow-sm shadow-emerald-500/40';
+        } else {
+          cell.className = 'h-4 rounded-sm flex items-center justify-center text-[8px] font-mono bg-slate-200/80 dark:bg-labCard text-slate-500';
+        }
+      });
+    }
+
+    function updateStageTelemetry() {
+      const n = appState.activeN;
+      const dx = (UPPER - LOWER) / n;
+      document.getElementById('stageDxReadout').textContent = dx.toExponential(2);
+
+      const bench = appState.benchmarks.find(b => b.n === n) || appState.benchmarks[0];
+      const seqTargetMs = bench?.seq.median ?? 0;
+      const cudaTargetMs = bench?.cuda.median ?? 0;
+      const cudaKernelTargetMs = bench?.cuda.kernelMedian ?? 0;
+      const speedup = (seqTargetMs > 0 && cudaTargetMs > 0) ? (seqTargetMs / cudaTargetMs) : 0;
+
+      // Sequential runs across full 0..1 progress; CUDA finishes proportionally earlier!
+      const pSeq = appState.progress;
+      const gpuFinishPoint = Math.max(0.06, Math.min(0.35, 1.0 / Math.max(4, speedup * 0.08)));
+      const pGpu = Math.min(1.0, pSeq / gpuFinishPoint);
+
+      // Update Sequential Panel
+      const currentIdx = Math.floor(pSeq * n);
+      const xMid = LOWER + (Math.min(n - 1, currentIdx) + 0.5) * dx;
+      const fxMid = hardIntegrand(xMid);
+      const currentSum = (EXACT_AREA / dx) * pSeq;
+      const simCorr = pSeq > 0 ? (-1.11e-16 * Math.cos(pSeq * 19.0)) : 0.0;
+      const simY = fxMid - simCorr;
+      const simT = currentSum + simY;
+
+      document.getElementById('cpuClockDisplay').textContent = `${(pSeq * seqTargetMs).toFixed(2)} ms`;
+      document.getElementById('cpuIterReadout').textContent = `i = ${currentIdx.toLocaleString()} / ${n.toLocaleString()}`;
+      document.getElementById('cpuPctReadout').textContent = `${(pSeq * 100).toFixed(1)}%`;
+      document.getElementById('cpuProgressBar').style.width = `${pSeq * 100}%`;
+      document.getElementById('cpuMidpointX').textContent = xMid.toFixed(8);
+      document.getElementById('cpuMidpointFx').textContent = fxMid.toFixed(8);
+
+      document.getElementById('kahanRegSum').textContent = currentSum.toFixed(4);
+      document.getElementById('kahanRegCorr').textContent = simCorr.toExponential(2);
+      document.getElementById('kahanRegY').textContent = simY.toFixed(6);
+      document.getElementById('kahanRegT').textContent = simT.toFixed(4);
+
+      // Update CUDA Panel
+      const totalChunks = Math.max(1, Math.ceil(n / MAX_RECTS_PER_LAUNCH));
+      const activeChunks = Math.min(totalChunks, Math.ceil(pGpu * totalChunks));
+
+      document.getElementById('gpuClockDisplay').textContent = `${(pGpu * cudaTargetMs).toFixed(2)} ms`;
+      document.getElementById('gpuChunkReadout').textContent = `${activeChunks} / ${totalChunks}`;
+      document.getElementById('gpuPctReadout').textContent = `${Math.round(pGpu * 100)}%`;
+      document.getElementById('gpuKernelTimeVal').textContent = `${(pGpu * cudaKernelTargetMs).toFixed(2)} ms`;
+
+      // Highlight active tree reduction step
+      const pills = document.querySelectorAll('.tree-step-pill');
+      if (pills.length > 0) {
+        const activeStep = pGpu > 0 && pGpu < 1 ? Math.floor((pGpu * 40) % pills.length) : (pGpu >= 1 ? pills.length - 1 : -1);
+        pills.forEach((pill, i) => {
+          if (i === activeStep) {
+            pill.className = 'tree-step-pill px-2 py-0.5 rounded bg-emerald-500 text-slate-950 font-bold shrink-0';
+          } else {
+            pill.className = 'tree-step-pill px-2 py-0.5 rounded bg-white dark:bg-labCard border border-slate-200 dark:border-labBorder text-slate-600 dark:text-slate-300 shrink-0';
+          }
+        });
+      }
+
+      renderSmCells(pGpu > 0 && pGpu < 1 ? (0.8 + 0.2 * Math.sin(pGpu * 50)) : (pGpu >= 1 ? 1.0 : 0.0));
+      document.getElementById('stageLiveSpeedup').textContent = speedup > 0 ? `${speedup.toFixed(2)}×` : '--×';
+
+      // Update Analytical & Numerical Readout in Stage 02
+      const previewN = Number(document.getElementById('previewRectsSlider').value);
+      const previewDx = (UPPER - LOWER) / previewN;
+      const previewLast = Math.floor(pSeq * previewN);
+      let previewSum = 0;
+      let previewCorrection = 0;
+      for (let i = 0; i < previewLast; i++) {
+        const adjusted = hardIntegrand(LOWER + (i + 0.5) * previewDx) - previewCorrection;
+        const next = previewSum + adjusted;
+        previewCorrection = (next - previewSum) - adjusted;
+        previewSum = next;
+      }
+      const estArea = previewSum * previewDx;
+      const absErr = Math.abs(estArea - EXACT_AREA);
+      const isPass = absErr <= ACCURACY_TOLERANCE;
+
+      document.getElementById('readoutEstimatedArea').textContent = estArea.toFixed(12);
+      document.getElementById('readoutExactArea').textContent = EXACT_AREA.toFixed(12);
+      document.getElementById('readoutAbsError').textContent = absErr.toExponential(4);
+
+      const badge = document.getElementById('accuracyBadge');
+      if (isPass) {
+        badge.textContent = 'PASS (≤ 1e-6)';
+        badge.className = 'px-2.5 py-0.5 rounded-md text-xs font-mono font-bold bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border border-emerald-500/30';
+      } else {
+        badge.textContent = pSeq < 1 ? 'SWEEPING…' : 'PREVIEW ERROR > 1e-6';
+        badge.className = 'px-2.5 py-0.5 rounded-md text-xs font-mono font-bold bg-amber-500/15 text-amber-600 dark:text-amber-400 border border-amber-500/30';
+      }
+    }
+
+    // =========================================================================
+    // 5. STAGE 02 HIGH-DPI INTEGRAND & MIDPOINT CANVAS
+    // =========================================================================
+    function setZoomPreset(preset) {
+      document.querySelectorAll('.zoom-btn').forEach(btn => {
+        btn.className = 'zoom-btn px-2.5 py-1.5 rounded-lg bg-slate-100 dark:bg-labSub text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-labBorder hover:border-emerald-500/40 cursor-pointer';
+      });
+      const active = document.getElementById(`zoom-${preset}`);
+      if (active) {
+        active.className = 'zoom-btn px-2.5 py-1.5 rounded-lg bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border border-emerald-500/30 font-semibold cursor-pointer';
+      }
+
+      if (preset === 'full') appState.zoomRange = { xMin: 0.0, xMax: 2.0 };
+      else if (preset === 'peak') appState.zoomRange = { xMin: 1.10, xMax: 1.40 };
+      else if (preset === 'chirp') appState.zoomRange = { xMin: 1.50, xMax: 2.00 };
+      drawIntegrandCanvas();
+    }
+
+    function updateProbeHud(x) {
+      const p = hardIntegrandParts(x);
+      document.getElementById('probeCoords').textContent = `x = ${x.toFixed(6)} | f(x) = ${p.total.toFixed(6)}`;
+      document.getElementById('probeBreakdown').textContent = `osc: ${p.oscillating.toFixed(3)} | peak: ${p.narrowPeak.toFixed(3)} | smooth: ${p.smooth.toFixed(3)}`;
+    }
+
+    function drawIntegrandCanvas() {
+      const canvas = document.getElementById('integrandCanvas');
+      const wrap = document.getElementById('integrandCanvasWrap');
+      const dpr = window.devicePixelRatio || 1;
+      const rect = wrap.getBoundingClientRect();
+      canvas.width = rect.width * dpr;
+      canvas.height = rect.height * dpr;
+
+      const ctx = canvas.getContext('2d');
+      ctx.scale(dpr, dpr);
+      const w = rect.width;
+      const h = rect.height;
+      const isDark = document.documentElement.classList.contains('dark');
+
+      ctx.clearRect(0, 0, w, h);
+
+      const pad = { top: 28, right: 22, bottom: 30, left: 50 };
+      const plotW = w - pad.left - pad.right;
+      const plotH = h - pad.top - pad.bottom;
+
+      const { xMin, xMax } = appState.zoomRange;
+      const showRects = document.getElementById('showRectsCheck').checked;
+      const showComponents = document.getElementById('showComponentsCheck').checked;
+      const rectCount = parseInt(document.getElementById('previewRectsSlider').value, 10);
+
+      // Sample curve
+      const samples = 750;
+      let yMin = Infinity, yMax = -Infinity;
+      const pts = [];
+      for (let i = 0; i <= samples; i++) {
+        const x = xMin + (i / samples) * (xMax - xMin);
+        const parts = hardIntegrandParts(x);
+        pts.push({ x, ...parts });
+        if (parts.total < yMin) yMin = parts.total;
+        if (parts.total > yMax) yMax = parts.total;
+      }
+
+      const margin = (yMax - yMin) * 0.12 || 1.0;
+      yMin -= margin;
+      yMax += margin;
+
+      const toX = x => pad.left + ((x - xMin) / (xMax - xMin)) * plotW;
+      const toY = y => pad.top + plotH - ((y - yMin) / (yMax - yMin)) * plotH;
+
+      // Grid lines & Y ticks
+      ctx.strokeStyle = isDark ? 'rgba(31, 41, 61, 0.7)' : 'rgba(203, 213, 225, 0.7)';
+      ctx.lineWidth = 1;
+      ctx.font = '10px JetBrains Mono';
+      ctx.fillStyle = isDark ? '#64748b' : '#475569';
+
+      for (let g = 0; g <= 4; g++) {
+        const yVal = yMin + (g / 4) * (yMax - yMin);
+        const py = toY(yVal);
+        ctx.beginPath();
+        ctx.moveTo(pad.left, py);
+        ctx.lineTo(w - pad.right, py);
+        ctx.stroke();
+        ctx.fillText(yVal.toFixed(1), 8, py + 3);
+      }
+
+      // Zero baseline
+      if (yMin < 0 && yMax > 0) {
+        const y0 = toY(0);
+        ctx.strokeStyle = isDark ? 'rgba(148, 163, 184, 0.35)' : 'rgba(100, 116, 139, 0.4)';
+        ctx.setLineDash([4, 4]);
+        ctx.beginPath();
+        ctx.moveTo(pad.left, y0);
+        ctx.lineTo(w - pad.right, y0);
+        ctx.stroke();
+        ctx.setLineDash([]);
+      }
+
+      // Midpoint Riemann Rectangles (with live sweep indicator during simulation)
+      if (showRects) {
+        const dx = (UPPER - LOWER) / rectCount;
+        const yZero = toY(Math.max(yMin, Math.min(yMax, 0)));
+        const sweepLimitX = appState.progress > 0 ? (LOWER + appState.progress * (UPPER - LOWER)) : UPPER;
+
+        for (let i = 0; i < rectCount; i++) {
+          const xL = LOWER + i * dx;
+          const xR = xL + dx;
+          if (xR < xMin || xL > xMax) continue;
+
+          const xMid = LOWER + (i + 0.5) * dx;
+          const fMid = hardIntegrand(xMid);
+          const px1 = Math.max(pad.left, toX(xL));
+          const px2 = Math.min(w - pad.right, toX(xR));
+          const pyTop = toY(fMid);
+
+          const isSwept = xMid <= sweepLimitX;
+          ctx.fillStyle = isSwept ? 'rgba(16, 185, 129, 0.24)' : 'rgba(100, 116, 139, 0.08)';
+          ctx.strokeStyle = isSwept ? 'rgba(16, 185, 129, 0.55)' : 'rgba(100, 116, 139, 0.2)';
+          ctx.lineWidth = rectCount > 240 ? 0.5 : 1;
+
+          const top = Math.min(pyTop, yZero);
+          const height = Math.abs(yZero - pyTop);
+          if (px2 > px1) {
+            ctx.fillRect(px1, top, px2 - px1, height);
+            if (rectCount <= 280) ctx.strokeRect(px1, top, px2 - px1, height);
+          }
+        }
+      }
+
+      // Decomposed Sub-Components (Narrow Gaussian Peak & Smooth Term)
+      if (showComponents) {
+        // Narrow Gaussian Peak
+        ctx.strokeStyle = 'rgba(251, 191, 36, 0.75)';
+        ctx.lineWidth = 1.4;
+        ctx.beginPath();
+        pts.forEach((pt, idx) => {
+          const px = toX(pt.x), py = toY(pt.narrowPeak);
+          if (idx === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+        });
+        ctx.stroke();
+
+        // Smooth Envelope
+        ctx.strokeStyle = 'rgba(192, 132, 252, 0.8)';
+        ctx.lineWidth = 1.4;
+        ctx.beginPath();
+        pts.forEach((pt, idx) => {
+          const px = toX(pt.x), py = toY(pt.smooth);
+          if (idx === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+        });
+        ctx.stroke();
+      }
+
+      // Total Integrand f(x)
+      ctx.strokeStyle = '#38bdf8';
+      ctx.lineWidth = 2.2;
+      ctx.beginPath();
+      pts.forEach((pt, idx) => {
+        const px = toX(pt.x), py = toY(pt.total);
+        if (idx === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+      });
+      ctx.stroke();
+
+      // Active Sweep Cursor Line
+      if (appState.progress > 0 && appState.progress < 1) {
+        const sweepX = LOWER + appState.progress * (UPPER - LOWER);
+        if (sweepX >= xMin && sweepX <= xMax) {
+          const sx = toX(sweepX);
+          ctx.strokeStyle = '#10b981';
+          ctx.lineWidth = 1.5;
+          ctx.beginPath();
+          ctx.moveTo(sx, pad.top);
+          ctx.lineTo(sx, h - pad.bottom);
+          ctx.stroke();
+        }
+      }
+
+      // Hover Crosshair
+      if (appState.hoverX >= xMin && appState.hoverX <= xMax) {
+        const hx = toX(appState.hoverX);
+        const hy = toY(hardIntegrand(appState.hoverX));
+        ctx.strokeStyle = isDark ? 'rgba(248, 250, 252, 0.35)' : 'rgba(15, 23, 42, 0.3)';
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.moveTo(hx, pad.top);
+        ctx.lineTo(hx, h - pad.bottom);
+        ctx.stroke();
+
+        ctx.fillStyle = '#38bdf8';
+        ctx.beginPath();
+        ctx.arc(hx, hy, 4, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      // X-axis labels
+      ctx.fillStyle = isDark ? '#94a3b8' : '#475569';
+      ctx.fillText(xMin.toFixed(2), pad.left, h - 8);
+      ctx.fillText(((xMin + xMax) / 2).toFixed(2), pad.left + plotW / 2 - 12, h - 8);
+      ctx.fillText(xMax.toFixed(2), w - pad.right - 26, h - 8);
+    }
+
+    // =========================================================================
+    // 6. STAGE 03 BENCHMARK TABLE, CHARTS & LOG PARSER
+    // =========================================================================
+    function renderBenchmarks() {
+      const metric = document.getElementById('statSelector').value;
+      const tbody = document.getElementById('comparisonTableBody');
+      tbody.innerHTML = '';
+
+      let peakSpeedup = 0;
+
+      appState.benchmarks.forEach(row => {
+        const seqMs = row.seq[metric] || 0;
+        const cudaMs = row.cuda[metric] || 0;
+        const kernelMs = row.cuda.kernelMedian || 0;
+        const speedup = (seqMs > 0 && cudaMs > 0) ? (seqMs / cudaMs) : 0;
+        if (speedup > peakSpeedup) peakSpeedup = speedup;
+
+        const maxErr = Math.max(row.seq.error || 0, row.cuda.error || 0);
+        const isPass = (row.seq.pass !== false) && (row.cuda.pass !== false) && maxErr <= ACCURACY_TOLERANCE;
+
+        const tr = document.createElement('tr');
+        tr.className = 'hover:bg-slate-50 dark:hover:bg-labSub/70 transition';
+        tr.innerHTML = `
+          <td class="py-3 px-4 font-bold text-slate-900 dark:text-white">${row.n.toLocaleString()} <span class="text-slate-400 font-normal">(${formatShortN(row.n)})</span></td>
+          <td class="py-3 px-4 text-sky-600 dark:text-cpuBlue font-semibold">${seqMs > 0 ? seqMs.toFixed(4) + ' ms' : '--'}</td>
+          <td class="py-3 px-4 text-emerald-600 dark:text-emerald-400 font-bold">${cudaMs > 0 ? cudaMs.toFixed(4) + ' ms' : '--'}</td>
+          <td class="py-3 px-4 text-teal-600 dark:text-teal-300">${kernelMs > 0 ? kernelMs.toFixed(4) + ' ms' : '--'}</td>
+          <td class="py-3 px-4 font-bold text-amber-600 dark:text-amber-400">${speedup > 0 ? speedup.toFixed(2) + '×' : '--'}</td>
+          <td class="py-3 px-4 text-slate-600 dark:text-slate-300">${maxErr.toExponential(2)}</td>
+          <td class="py-3 px-4">
+            <span class="px-2 py-0.5 rounded text-[10px] font-bold ${isPass ? 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border border-emerald-500/30' : 'bg-rose-500/15 text-rose-500 border border-rose-500/30'}">
+              ${isPass ? 'PASS' : 'FAIL'}
+            </span>
+          </td>
+        `;
+        tbody.appendChild(tr);
+      });
+
+      document.getElementById('peakSpeedupLabel').textContent = peakSpeedup > 0 ? `Peak: ${peakSpeedup.toFixed(2)}×` : 'Peak: --×';
+      drawLatencyBarChart();
+      drawSpeedupLineChart();
+    }
+
+    function drawLatencyBarChart() {
+      const canvas = document.getElementById('latencyBarChart');
+      const dpr = window.devicePixelRatio || 1;
+      const rect = canvas.parentElement.getBoundingClientRect();
+      canvas.width = rect.width * dpr;
+      canvas.height = rect.height * dpr;
+
+      const ctx = canvas.getContext('2d');
+      ctx.scale(dpr, dpr);
+      const w = rect.width;
+      const h = rect.height;
+      const isDark = document.documentElement.classList.contains('dark');
+      ctx.clearRect(0, 0, w, h);
+
+      const metric = document.getElementById('statSelector').value;
+      const data = appState.benchmarks;
+      if (!data.length) return;
+
+      const pad = { top: 20, right: 16, bottom: 30, left: 52 };
+      const plotW = w - pad.left - pad.right;
+      const plotH = h - pad.top - pad.bottom;
+
+      const maxVal = Math.max(...data.map(d => Math.max(d.seq[metric] || 0, d.cuda[metric] || 0)), 1);
+
+      ctx.strokeStyle = isDark ? 'rgba(31, 41, 61, 0.8)' : 'rgba(203, 213, 225, 0.8)';
+      ctx.font = '10px JetBrains Mono';
+      ctx.fillStyle = isDark ? '#64748b' : '#475569';
+
+      for (let i = 0; i <= 4; i++) {
+        const v = (maxVal * i) / 4;
+        const y = pad.top + plotH - (i / 4) * plotH;
+        ctx.beginPath();
+        ctx.moveTo(pad.left, y);
+        ctx.lineTo(w - pad.right, y);
+        ctx.stroke();
+        ctx.fillText(v >= 1000 ? (v / 1000).toFixed(1) + 's' : v.toFixed(0) + 'ms', 6, y + 3);
+      }
+
+      const groupW = plotW / data.length;
+      const barW = Math.min(20, groupW * 0.24);
+
+      data.forEach((d, idx) => {
+        const cx = pad.left + (idx + 0.5) * groupW;
+        const seqVal = d.seq[metric] || 0;
+        const cudaVal = d.cuda[metric] || 0;
+        const kernVal = d.cuda.kernelMedian || 0;
+
+        const seqH = (seqVal / maxVal) * plotH;
+        const cudaH = Math.max(cudaVal > 0 ? 3 : 0, (cudaVal / maxVal) * plotH);
+        const kernH = Math.max(kernVal > 0 ? 2 : 0, (kernVal / maxVal) * plotH);
+
+        // Seq Bar
+        ctx.fillStyle = '#38bdf8';
+        ctx.beginPath();
+        ctx.roundRect(cx - barW * 1.5 - 2, pad.top + plotH - seqH, barW, seqH, [3, 3, 0, 0]);
+        ctx.fill();
+
+        // CUDA E2E Bar
+        ctx.fillStyle = '#10b981';
+        ctx.beginPath();
+        ctx.roundRect(cx - barW * 0.5, pad.top + plotH - cudaH, barW, cudaH, [3, 3, 0, 0]);
+        ctx.fill();
+
+        // CUDA Kernel Bar
+        ctx.fillStyle = '#5eead4';
+        ctx.beginPath();
+        ctx.roundRect(cx + barW * 0.5 + 2, pad.top + plotH - kernH, barW, kernH, [3, 3, 0, 0]);
+        ctx.fill();
+
+        ctx.fillStyle = isDark ? '#94a3b8' : '#475569';
+        ctx.textAlign = 'center';
+        ctx.fillText(formatShortN(d.n), cx, h - 10);
+      });
+      ctx.textAlign = 'left';
+    }
+
+    function drawSpeedupLineChart() {
+      const canvas = document.getElementById('speedupLineChart');
+      const dpr = window.devicePixelRatio || 1;
+      const rect = canvas.parentElement.getBoundingClientRect();
+      canvas.width = rect.width * dpr;
+      canvas.height = rect.height * dpr;
+
+      const ctx = canvas.getContext('2d');
+      ctx.scale(dpr, dpr);
+      const w = rect.width;
+      const h = rect.height;
+      const isDark = document.documentElement.classList.contains('dark');
+      ctx.clearRect(0, 0, w, h);
+
+      const metric = document.getElementById('statSelector').value;
+      const data = appState.benchmarks;
+      if (!data.length) return;
+
+      const pad = { top: 24, right: 24, bottom: 30, left: 46 };
+      const plotW = w - pad.left - pad.right;
+      const plotH = h - pad.top - pad.bottom;
+
+      const speedups = data.map(d => {
+        const s = d.seq[metric] || 0;
+        const c = d.cuda[metric] || 0;
+        return (s > 0 && c > 0) ? (s / c) : 0;
+      });
+      const maxSp = Math.max(...speedups, 10) * 1.15;
+
+      ctx.strokeStyle = isDark ? 'rgba(31, 41, 61, 0.8)' : 'rgba(203, 213, 225, 0.8)';
+      ctx.font = '10px JetBrains Mono';
+      ctx.fillStyle = isDark ? '#64748b' : '#475569';
+
+      for (let i = 0; i <= 4; i++) {
+        const v = (maxSp * i) / 4;
+        const y = pad.top + plotH - (i / 4) * plotH;
+        ctx.beginPath();
+        ctx.moveTo(pad.left, y);
+        ctx.lineTo(w - pad.right, y);
+        ctx.stroke();
+        ctx.fillText(`${v.toFixed(0)}×`, 8, y + 3);
+      }
+
+      const points = speedups.map((sp, idx) => {
+        const x = data.length === 1
+          ? pad.left + plotW / 2
+          : pad.left + (idx / (data.length - 1)) * plotW;
+        const y = pad.top + plotH - (sp / maxSp) * plotH;
+        return { x, y, sp, n: data[idx].n };
+      });
+
+      // Area under line
+      if (points.length > 1) {
+        const grad = ctx.createLinearGradient(0, pad.top, 0, pad.top + plotH);
+        grad.addColorStop(0, 'rgba(16, 185, 129, 0.28)');
+        grad.addColorStop(1, 'rgba(16, 185, 129, 0.0)');
+        ctx.fillStyle = grad;
+        ctx.beginPath();
+        ctx.moveTo(points[0].x, pad.top + plotH);
+        points.forEach(p => ctx.lineTo(p.x, p.y));
+        ctx.lineTo(points[points.length - 1].x, pad.top + plotH);
+        ctx.closePath();
+        ctx.fill();
+
+        // Line
+        ctx.strokeStyle = '#10b981';
+        ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        points.forEach((p, idx) => {
+          if (idx === 0) ctx.moveTo(p.x, p.y);
+          else ctx.lineTo(p.x, p.y);
+        });
+        ctx.stroke();
+      }
+
+      // Data nodes & labels
+      points.forEach(p => {
+        ctx.fillStyle = '#10b981';
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, 4.5, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.fillStyle = isDark ? '#f8fafc' : '#0f172a';
+        ctx.font = 'bold 10px JetBrains Mono';
+        ctx.textAlign = 'center';
+        ctx.fillText(`${p.sp.toFixed(2)}×`, p.x, p.y - 9);
+
+        ctx.fillStyle = isDark ? '#94a3b8' : '#475569';
+        ctx.font = '10px JetBrains Mono';
+        ctx.fillText(formatShortN(p.n), p.x, h - 10);
+      });
+      ctx.textAlign = 'left';
+    }
+
+    // Parse raw stdout from SequentialHard.exe and CudaHard.exe
+    function parseRealOutputLogs(seqText, cudaText) {
+      const parseStdout = (raw, isCuda) => {
+        const map = {};
+        if (!raw || !raw.trim()) return map;
+
+        if (isCuda) {
+          const gpuM = raw.match(/GPU\s*:\s*(.+)/);
+          if (gpuM) appState.gpuName = gpuM[1].trim();
+          const smM = raw.match(/SM count\s*:\s*(\d+)/);
+          if (smM) appState.smCount = parseInt(smM[1], 10);
+          const thM = raw.match(/Threads\/block\s*:\s*(\d+)/);
+          if (thM) setCliThreads(parseInt(thM[1], 10));
+        }
+
+        const sections = raw.split(/Testing N\s*=\s*/i).slice(1);
+        sections.forEach(sec => {
+          const nMatch = sec.match(/^(\d+)/);
+          if (!nMatch) return;
+          const n = parseInt(nMatch[1], 10);
+
+          const area = parseFloat((sec.match(/Estimated Area\s*:\s*([0-9.eE+-]+)/) || [])[1] || String(EXACT_AREA));
+          const err = parseFloat((sec.match(/Maximum Error\s*:\s*([0-9.eE+-]+)/) || [])[1] || '0');
+          const mean = parseFloat((sec.match(/Average Time\s*:\s*([\d.]+)/) || [])[1] || '0');
+          const median = parseFloat((sec.match(/Median Time\s*:\s*([\d.]+)/) || [])[1] || '0');
+          const fastest = parseFloat((sec.match(/Fastest Time\s*:\s*([\d.]+)/) || [])[1] || '0');
+          const kernelMedian = parseFloat((sec.match(/Median Kernel Time\s*:\s*([\d.]+)/) || [])[1] || '0');
+          const passM = sec.match(/Accuracy Check\s*:\s*(PASS|FAIL)/i);
+          const pass = passM ? passM[1].toUpperCase() === 'PASS' : err <= ACCURACY_TOLERANCE;
+
+          map[n] = { area, error: err, mean, median, fastest, kernelMedian, pass };
+        });
+        return map;
+      };
+
+      const seqMap = parseStdout(seqText, false);
+      const cudaMap = parseStdout(cudaText, true);
+      const allNs = Array.from(new Set([...Object.keys(seqMap), ...Object.keys(cudaMap)]))
+        .map(Number)
+        .sort((a, b) => a - b);
+
+      if (allNs.length === 0) {
+        showToast('Could not find any "Testing N = ..." sections in pasted logs.');
+        return false;
+      }
+
+      appState.customImported = true;
+      appState.benchmarks = allNs.map(n => ({
+        n,
+        seq: seqMap[n] || { mean: 0, median: 0, fastest: 0, area: EXACT_AREA, error: 0, pass: true },
+        cuda: cudaMap[n] || { mean: 0, median: 0, fastest: 0, kernelMedian: 0, area: EXACT_AREA, error: 0, pass: true }
+      }));
+
+      document.getElementById('benchmarkSourceTag').textContent = `Imported: ${appState.gpuName}`;
+      populateDatasetDropdown();
+      updateCudaArchitectureUI();
+      resetSimulation();
+      renderBenchmarks();
+      showToast(`Imported ${allNs.length} datasets from console logs!`);
+      return true;
+    }
+
+    function fillSampleLogs() {
+      document.getElementById("seqStdoutArea").value = "=============================================\r\n EXTREME NUMERICAL INTEGRATION - SEQUENTIAL\r\n=============================================\r\nMethod          : Midpoint Riemann Sum\r\nPrecision       : double (FP64)\r\nSummation       : Kahan compensated summation\r\nRepetitions     : 5\r\nTime metric     : Median calculation time (ms)\r\nMode            : QUICK\r\nDataset order   : Ascending\r\n\r\n---------------------------------------------\r\nTesting N = 100000\r\n  Run 1: 7.431700 ms\r\n  Run 2: 7.340000 ms\r\n  Run 3: 7.245900 ms\r\n  Run 4: 7.241100 ms\r\n  Run 5: 7.256500 ms\r\n  Estimated Area : 2.599628746638e+00\r\n  Exact Area     : 2.599628557606e+00\r\n  Maximum Error  : 1.890321219555e-07\r\n  Average Time   : 7.303040 ms\r\n  Median Time    : 7.256500 ms\r\n  Fastest Time   : 7.241100 ms\r\n  Accuracy Check : PASS\r\n\r\n---------------------------------------------\r\nTesting N = 1000000\r\n  Run 1: 72.899800 ms\r\n  Run 2: 73.443700 ms\r\n  Run 3: 73.696300 ms\r\n  Run 4: 72.880100 ms\r\n  Run 5: 73.121800 ms\r\n  Estimated Area : 2.599628559496e+00\r\n  Exact Area     : 2.599628557606e+00\r\n  Maximum Error  : 1.890317236075e-09\r\n  Average Time   : 73.208340 ms\r\n  Median Time    : 73.121800 ms\r\n  Fastest Time   : 72.880100 ms\r\n  Accuracy Check : PASS\r\n\r\n---------------------------------------------\r\nTesting N = 10000000\r\n  Run 1: 732.523100 ms\r\n  Run 2: 736.753200 ms\r\n  Run 3: 735.968500 ms\r\n  Run 4: 1334.650700 ms\r\n  Run 5: 1559.915500 ms\r\n  Estimated Area : 2.599628557625e+00\r\n  Exact Area     : 2.599628557606e+00\r\n  Maximum Error  : 1.889999268201e-11\r\n  Average Time   : 1019.962200 ms\r\n  Median Time    : 736.753200 ms\r\n  Fastest Time   : 732.523100 ms\r\n  Accuracy Check : PASS\r\n\r\nBENCHMARK COMPLETED";
+      document.getElementById("cudaStdoutArea").value = "=============================================\r\n EXTREME NUMERICAL INTEGRATION - CUDA\r\n=============================================\r\nGPU             : NVIDIA GeForce RTX 5060 Laptop GPU\r\nMethod          : Midpoint Riemann Sum\r\nPrecision       : double (FP64)\r\nSummation       : Thread-local Kahan + block reduction\r\nSM count        : 26\r\nCUDA blocks     : 416\r\nThreads/block   : 256\r\nLogical threads : 106496\r\nRectangles/chunk: 2000000\r\nRepetitions     : 5\r\nMain time       : End-to-end in ms (kernel + copy + CPU reduction)\r\nExcluded        : initial CUDA setup and memory allocation\r\nMode            : QUICK\r\nDataset order   : Ascending\r\n\r\n---------------------------------------------\r\nTesting N = 100000\r\n  Run 1: 0.333200 ms  (Kernel total: 0.287232 ms)\r\n  Run 2: 0.282900 ms  (Kernel total: 0.262976 ms)\r\n  Run 3: 0.280100 ms  (Kernel total: 0.264000 ms)\r\n  Run 4: 0.278600 ms  (Kernel total: 0.263136 ms)\r\n  Run 5: 0.278300 ms  (Kernel total: 0.262080 ms)\r\n  Estimated Area      : 2.599628746638e+00\r\n  Exact Area          : 2.599628557606e+00\r\n  Maximum Error       : 1.890321210674e-07\r\n  Average Time        : 0.290620 ms\r\n  Median Time         : 0.280100 ms\r\n  Fastest Time        : 0.278300 ms\r\n  Median Kernel Time  : 0.263136 ms\r\n  Accuracy Check      : PASS\r\n\r\n---------------------------------------------\r\nTesting N = 1000000\r\n  Run 1: 2.412200 ms  (Kernel total: 2.383424 ms)\r\n  Run 2: 2.403000 ms  (Kernel total: 2.383136 ms)\r\n  Run 3: 2.416500 ms  (Kernel total: 2.382592 ms)\r\n  Run 4: 2.792700 ms  (Kernel total: 2.737952 ms)\r\n  Run 5: 2.439300 ms  (Kernel total: 2.383072 ms)\r\n  Estimated Area      : 2.599628559496e+00\r\n  Exact Area          : 2.599628557606e+00\r\n  Maximum Error       : 1.890316791986e-09\r\n  Average Time        : 2.492740 ms\r\n  Median Time         : 2.416500 ms\r\n  Fastest Time        : 2.403000 ms\r\n  Median Kernel Time  : 2.383136 ms\r\n  Accuracy Check      : PASS\r\n\r\n---------------------------------------------\r\nTesting N = 10000000\r\n  Run 1: 24.613600 ms  (Kernel total: 24.360224 ms)\r\n  Run 2: 25.700100 ms  (Kernel total: 25.063296 ms)\r\n  Run 3: 24.895300 ms  (Kernel total: 24.489120 ms)\r\n  Run 4: 25.751400 ms  (Kernel total: 25.145088 ms)\r\n  Run 5: 24.893900 ms  (Kernel total: 24.460896 ms)\r\n  Estimated Area      : 2.599628557625e+00\r\n  Exact Area          : 2.599628557606e+00\r\n  Maximum Error       : 1.889999268201e-11\r\n  Average Time        : 25.170860 ms\r\n  Median Time         : 24.895300 ms\r\n  Fastest Time        : 24.613600 ms\r\n  Median Kernel Time  : 24.489120 ms\r\n  Accuracy Check      : PASS\r\n\r\nBENCHMARK COMPLETED";
+    }
+
+    function showToast(msg) {
+      const banner = document.getElementById('toastBanner');
+      document.getElementById('toastMessage').textContent = msg;
+      banner.classList.remove('hidden');
+      clearTimeout(window._toastTimer);
+      window._toastTimer = setTimeout(() => banner.classList.add('hidden'), 3200);
+    }
+
+    // =========================================================================
+    // 7. INITIALIZATION & EVENT BINDINGS
+    // =========================================================================
+    window.addEventListener('DOMContentLoaded', () => {
+      // Theme Toggle
+      document.getElementById('themeToggleBtn').addEventListener('click', () => {
+        document.documentElement.classList.toggle('dark');
+        drawIntegrandCanvas();
+        drawLatencyBarChart();
+        drawSpeedupLineChart();
+      });
+
+      // Transport Controls
+      document.getElementById('playPauseBtn').addEventListener('click', togglePlayPause);
+      document.getElementById('stepBtn').addEventListener('click', stepSimulation);
+      document.getElementById('resetBtn').addEventListener('click', resetSimulation);
+
+      document.getElementById('activeDatasetSelect').addEventListener('change', (e) => {
+        appState.activeN = parseInt(e.target.value, 10);
+        resetSimulation();
+      });
+
+      // Canvas Hover & Controls
+      const canvas = document.getElementById('integrandCanvas');
+      const updateHover = (clientX) => {
+        const rect = canvas.getBoundingClientRect();
+        const padL = 50, padR = 22;
+        const plotW = rect.width - padL - padR;
+        const ratio = Math.max(0, Math.min(1, (clientX - rect.left - padL) / plotW));
+        appState.hoverX = appState.zoomRange.xMin + ratio * (appState.zoomRange.xMax - appState.zoomRange.xMin);
+        updateProbeHud(appState.hoverX);
+        drawIntegrandCanvas();
+      };
+      canvas.addEventListener('mousemove', e => updateHover(e.clientX));
+      canvas.addEventListener('touchmove', e => {
+        if (e.touches.length) updateHover(e.touches[0].clientX);
+      }, { passive: true });
+
+      document.getElementById('previewRectsSlider').addEventListener('input', e => {
+        document.getElementById('previewRectsVal').textContent = e.target.value;
+        updateStageTelemetry();
+        drawIntegrandCanvas();
+      });
+      document.getElementById('showRectsCheck').addEventListener('change', drawIntegrandCanvas);
+      document.getElementById('showComponentsCheck').addEventListener('change', drawIntegrandCanvas);
+
+      // Benchmark Metric Selector
+      document.getElementById('statSelector').addEventListener('change', renderBenchmarks);
+
+      // Modal Controls
+      const modal = document.getElementById('logImporterModal');
+      document.getElementById('openLogModalBtn').addEventListener('click', () => modal.classList.remove('hidden'));
+      document.getElementById('closeModalXBtn').addEventListener('click', () => modal.classList.add('hidden'));
+      document.getElementById('cancelModalBtn').addEventListener('click', () => modal.classList.add('hidden'));
+      document.getElementById('parseAndRenderBtn').addEventListener('click', () => {
+        const ok = parseRealOutputLogs(
+          document.getElementById('seqStdoutArea').value,
+          document.getElementById('cudaStdoutArea').value
+        );
+        if (ok) modal.classList.add('hidden');
+      });
+
+      // Boot sequence
+      populateDatasetDropdown();
+      updateCudaArchitectureUI();
+      updateProbeHud(1.25);
+      updateStageTelemetry();
+      drawIntegrandCanvas();
+      renderBenchmarks();
+
+      window.addEventListener('resize', () => {
+        drawIntegrandCanvas();
+        drawLatencyBarChart();
+        drawSpeedupLineChart();
+      });
+    });
+  </script>
+</body>
+</html>
